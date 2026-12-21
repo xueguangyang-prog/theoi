@@ -1,5 +1,16 @@
+interface D1Statement {
+  bind(...values: unknown[]): D1Statement;
+  all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+}
+
+interface D1Database {
+  prepare(query: string): D1Statement;
+  batch(statements: D1Statement[]): Promise<unknown[]>;
+}
+
 export interface Env {
-  DB: D1Database;
+  DB?: D1Database;
 }
 
 type PartnerType = "company" | "individual";
