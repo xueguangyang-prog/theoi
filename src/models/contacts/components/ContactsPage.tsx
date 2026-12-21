@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
+import { Checkbox } from "@astryxdesign/core/Checkbox";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -111,6 +112,7 @@ export default function ContactsPage() {
   }
   useEffect(()=>{if(authenticated)void loadPartners();},[authenticated,query,role,status]);
 
+  function toggleRole(value:string,checked:boolean) {setRoles(current=>checked?[...new Set([...current,value])]:current.filter(r=>r!==value));}
   function resetForm() {
     setPartnerType("company");setLegalName("");setTradingName("");setDisplayName("");setRoles(["customer"]);
     setCountry("");setRegistrationNumber("");setIndustry("");setWebsite("");setCurrency("USD");setLanguage("en");
