@@ -416,7 +416,7 @@ export default function ContactsPage({onRegisterLogout}:{onRegisterLogout:(handl
   }
   return <VStack gap={3} width="100%">
     <HStack wrap="wrap" align="center" justify="between">
-      <HStack align="center" gap={3}><Icon icon="people" /><VStack gap={1}><Heading level={1}>往来单位</Heading><Text>管理客户、供应商及业务伙伴主数据。</Text></VStack></HStack>
+      <HStack align="center" gap={3}><Icon icon="users" /><VStack gap={1}><Heading level={1}>往来单位</Heading><Text>管理客户、供应商及业务伙伴主数据。</Text></VStack></HStack>
       <HStack wrap="wrap" gap={2}><Button label="新建往来单位" onClick={()=>{resetForm();setView("create");setError("");}}/></HStack>
     </HStack>
     {error?<Text>{error}</Text>:null}
