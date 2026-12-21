@@ -30,7 +30,9 @@ export interface BusinessPartnerDetail {
   customerProfile: Record<string, unknown> | null;
   supplierProfile: Record<string, unknown> | null;
   bankAccounts: Array<Record<string, unknown>>;
-  documents: Array<Record<string, unknown>>;\n  orgData: Array<Record<string, unknown>>;\n  relationships: Array<Record<string, unknown>>;
+  documents: Array<Record<string, unknown>>;
+  orgData: Array<Record<string, unknown>>;
+  relationships: Array<Record<string, unknown>>;
 }
 export interface AddressInput {
   addressName?: string; purposes: string[]; countryCode: string; stateProvince?: string;
@@ -68,7 +70,10 @@ export const contactsApi = {
   addTaxId(id:string,input:{type:string;countryCode?:string;identifier:string;isPrimary?:boolean}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/tax-ids`,{method:"POST",body:JSON.stringify(input)}); },
   addBankAccount(id:string,input:{bankName:string;bankCountry:string;accountHolder:string;accountNumber?:string;iban?:string;swiftBic?:string;bankAddress?:string;currencyCode:string;isDefault?:boolean}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/bank-accounts`,{method:"POST",body:JSON.stringify(input)}); },
   saveCustomerProfile(id:string,input:Record<string,unknown>) { return request<{saved:boolean}>(`/api/contacts/${encodeURIComponent(id)}/customer-profile`,{method:"PUT",body:JSON.stringify(input)}); },
-  saveSupplierProfile(id:string,input:Record<string,unknown>) { return request<{saved:boolean}>(`/api/contacts/${encodeURIComponent(id)}/supplier-profile`,{method:"PUT",body:JSON.stringify(input)}); },\n  saveOrgData(id:string,input:{scopeType:"company_code"|"sales_area"|"purchasing_org";scopeKey:string;data:Record<string,unknown>}) { return request<{saved:boolean}>(`/api/contacts/${encodeURIComponent(id)}/org-data`,{method:"PUT",body:JSON.stringify(input)}); },\n  addRelationship(id:string,input:{relatedPartnerId:string;relationshipType:string;validFrom?:string;validTo?:string;notes?:string}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/relationships`,{method:"POST",body:JSON.stringify(input)}); },\n  deleteRelationship(id:string) { return request<{deleted:boolean}>(`/api/contacts/relationships/${encodeURIComponent(id)}`,{method:"DELETE"}); },
+  saveSupplierProfile(id:string,input:Record<string,unknown>) { return request<{saved:boolean}>(`/api/contacts/${encodeURIComponent(id)}/supplier-profile`,{method:"PUT",body:JSON.stringify(input)}); },
+  saveOrgData(id:string,input:{scopeType:"company_code"|"sales_area"|"purchasing_org";scopeKey:string;data:Record<string,unknown>}) { return request<{saved:boolean}>(`/api/contacts/${encodeURIComponent(id)}/org-data`,{method:"PUT",body:JSON.stringify(input)}); },
+  addRelationship(id:string,input:{relatedPartnerId:string;relationshipType:string;validFrom?:string;validTo?:string;notes?:string}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/relationships`,{method:"POST",body:JSON.stringify(input)}); },
+  deleteRelationship(id:string) { return request<{deleted:boolean}>(`/api/contacts/relationships/${encodeURIComponent(id)}`,{method:"DELETE"}); },
   updatePerson(id:string,input:PersonInput) { return request<{updated:boolean}>(`/api/contacts/people/${encodeURIComponent(id)}`,{method:"PUT",body:JSON.stringify(input)}); },
   deletePerson(id:string) { return request<{deleted:boolean}>(`/api/contacts/people/${encodeURIComponent(id)}`,{method:"DELETE"}); },
   deleteAddress(id:string) { return request<{deleted:boolean}>(`/api/contacts/addresses/${encodeURIComponent(id)}`,{method:"DELETE"}); },
