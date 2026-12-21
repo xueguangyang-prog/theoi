@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } f
 import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Grid } from "@astryxdesign/core/Grid";
+import { Section } from "@astryxdesign/core/Section";
 import { contactsApi, type BusinessPartnerDetail, type BusinessPartnerInput, type BusinessPartnerListItem } from "../api";
 
 type View = "list" | "create" | "detail";
