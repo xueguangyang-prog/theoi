@@ -42,7 +42,7 @@ export interface PersonInput {
   firstName: string; middleName?: string; lastName: string; salutation?: string;
   jobTitle?: string; department?: string; responsibility?: string;
   preferredLanguage?: string; preferredContactMethod?: string; isPrimary?: boolean;
-  status?: "active" | "inactive"; notes?: string;
+  status?: "active" | "inactive"; notes?: string; email?: string; phone?: string;
   communications?: Array<{channel:string;value:string;label?:string;isPrimary?:boolean}>;
 }
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
