@@ -14,7 +14,8 @@ export default defineConfig({
       DB: bindings.d1({
         id: "cffd1ac3-3b6f-4ae9-b33b-d0c3593dda88",
         name: "theoi-db"
-      })
+      }),
+      FILES: bindings.r2({ name: "theoi-documents-apac" })
     }
   }
 });
