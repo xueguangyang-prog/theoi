@@ -39,9 +39,13 @@ jobs:
           npm run astryx -- component TextInput
           npm run astryx -- component Selector
           npm run astryx -- component Table
+          npm run astryx -- component FileUpload
 
       - name: Type-check foundation
         run: npm run typecheck
+
+      - name: Build application
+        run: npm run build
 
       - name: Commit generated lockfile
         if: success()
