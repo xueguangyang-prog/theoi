@@ -30,6 +30,16 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Read pinned Astryx component contracts
+        run: |
+          npm run astryx -- component SideNav
+          npm run astryx -- component SideNavCollapseButton
+          npm run astryx -- component TabList
+          npm run astryx -- component Tab
+          npm run astryx -- component TextInput
+          npm run astryx -- component Selector
+          npm run astryx -- component Table
+
       - name: Type-check foundation
         run: npm run typecheck
 
