@@ -36,7 +36,7 @@ export default function App() {
 
   return (
     <AppShell height="fill" sideNav={sideNav}>
-      <VStack gap={5} padding={5} width="100%" maxWidth="1280px">
+      <VStack gap={4} padding={4} width="100%">
         <ContactsPage onRegisterLogout={registerLogout} />
       </VStack>
     </AppShell>
