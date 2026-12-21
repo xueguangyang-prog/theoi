@@ -81,5 +81,6 @@ export const contactsApi = {
     return payload;
   },
   downloadDocument(id:string,documentId:string) { return fetch(`/api/contacts/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}`,{credentials:"same-origin"}); },
-  deleteDocument(id:string,documentId:string) { return request<{deleted:boolean}>(`/api/contacts/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}`,{method:"DELETE"}); },\n  addBankAccount(id:string,input:{bankName:string;bankCountry:string;accountHolder:string;accountNumber?:string;iban?:string;swiftBic?:string;bankAddress?:string;currencyCode:string;isDefault?:boolean}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/bank-accounts`,{method:"POST",body:JSON.stringify(input)}); }
+  deleteDocument(id:string,documentId:string) { return request<{deleted:boolean}>(`/api/contacts/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}`,{method:"DELETE"}); },
+  addBankAccount(id:string,input:{bankName:string;bankCountry:string;accountHolder:string;accountNumber?:string;iban?:string;swiftBic?:string;bankAddress?:string;currencyCode:string;isDefault?:boolean}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/bank-accounts`,{method:"POST",body:JSON.stringify(input)}); }
 };
