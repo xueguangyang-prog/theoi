@@ -64,6 +64,7 @@ export default function ContactsPage() {
   const [personDepartment,setPersonDepartment]=useState("");
   const [personEmail,setPersonEmail]=useState("");
   const [personPhone,setPersonPhone]=useState("");
+  const [editingPersonId,setEditingPersonId]=useState<string|null>(null);
   const [addressName,setAddressName]=useState("");
   const [addressPurpose,setAddressPurpose]=useState("office");
   const [addressCountry,setAddressCountry]=useState("");
@@ -161,8 +162,10 @@ export default function ContactsPage() {
   async function addPerson() {
     if(!detail)return;setLoading(true);setError("");
     try {
-      await contactsApi.addPerson(detail.item.id,{firstName:personFirst,lastName:personLast,jobTitle:personTitle,department:personDepartment,communications:[...(personEmail?[{channel:"email",value:personEmail,isPrimary:true}]:[]),...(personPhone?[{channel:"phone",value:personPhone}]:[])]});
-      setPersonFirst("");setPersonLast("");setPersonTitle("");setPersonDepartment("");setPersonEmail("");setPersonPhone("");await refreshDetail();
+      const personInput={firstName:personFirst,lastName:personLast,jobTitle:personTitle,department:personDepartment,email:personEmail,phone:personPhone};
+      if(editingPersonId)await contactsApi.updatePerson(editingPersonId,personInput);
+      else await contactsApi.addPerson(detail.item.id,personInput);
+      setEditingPersonId(null);setPersonFirst("");setPersonLast("");setPersonTitle("");setPersonDepartment("");setPersonEmail("");setPersonPhone("");await refreshDetail();
     } catch(e){setError(e instanceof Error?e.message:"Unable to add contact.");}
     finally{setLoading(false);}
   }
@@ -315,12 +318,12 @@ export default function ContactsPage() {
       {detailTab==="contacts"?<VStack gap={3}>
         <Heading level={2}>People and communication</Heading>
         <Table data={detail.people} idKey="id" columns={[
-          {key:"first_name",header:"First name"},{key:"last_name",header:"Last name"},{key:"job_title",header:"Job title"},{key:"department",header:"Department"},{key:"responsibility",header:"Responsibility"},{key:"email",header:"Email"},{key:"phone",header:"Phone"},{key:"contact_status",header:"Status"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="person"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("person",String(r.id))}/>}
+          {key:"first_name",header:"First name"},{key:"last_name",header:"Last name"},{key:"job_title",header:"Job title"},{key:"department",header:"Department"},{key:"responsibility",header:"Responsibility"},{key:"email",header:"Email"},{key:"phone",header:"Phone"},{key:"contact_status",header:"Status"},{key:"id",header:"Actions",renderCell:r=><HStack gap={1}><Button label="Edit" variant="secondary" onClick={()=>{setEditingPersonId(String(r.id));setPersonFirst(String(r.first_name||""));setPersonLast(String(r.last_name||""));setPersonTitle(String(r.job_title||""));setPersonDepartment(String(r.department||""));setPersonEmail(String(r.email||""));setPersonPhone(String(r.phone||""));}}/><Button label={pendingDelete?.type==="person"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("person",String(r.id))}/></HStack>}
         ]}/>
-        <Heading level={2}>Add contact person</Heading>
+        <Heading level={2}>{editingPersonId?"Edit contact person":"Add contact person"}</Heading>
         <HStack gap={2}><TextInput label="First name" value={personFirst} onChange={setPersonFirst}/><TextInput label="Last name" value={personLast} onChange={setPersonLast}/></HStack>
         <HStack gap={2}><TextInput label="Job title" value={personTitle} onChange={setPersonTitle}/><TextInput label="Department" value={personDepartment} onChange={setPersonDepartment}/></HStack>
-        <HStack gap={2}><TextInput label="Email" type="email" value={personEmail} onChange={setPersonEmail}/><TextInput label="Phone" type="tel" value={personPhone} onChange={setPersonPhone}/><Button label="Add contact" onClick={()=>void addPerson()} isDisabled={!personFirst.trim()||!personLast.trim()}/></HStack>
+        <HStack gap={2}><TextInput label="Email" type="email" value={personEmail} onChange={setPersonEmail}/><TextInput label="Phone" type="tel" value={personPhone} onChange={setPersonPhone}/><Button label={editingPersonId?"Save contact":"Add contact"} onClick={()=>void addPerson()} isDisabled={!personFirst.trim()||!personLast.trim()}/></HStack>
       </VStack>:null}
       {detailTab==="addresses"?<VStack gap={3}>
         <Heading level={2}>Addresses</Heading>
