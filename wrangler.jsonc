@@ -21,5 +21,11 @@
     "traces": {
       "enabled": true
     }
-  }
+  },
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "theoi-documents-apac"
+    }
+  ]
 }
