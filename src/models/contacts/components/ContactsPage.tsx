@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { FileInput } from "@astryxdesign/core/FileInput";
-import { Checkbox } from "@astryxdesign/core/Checkbox";
+import { MultiSelector } from "@astryxdesign/core/MultiSelector";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -222,7 +222,7 @@ export default function ContactsPage() {
       <Heading level={2}>General information</Heading>
       <HStack gap={3}>
         <Selector label="Partner type" options={typeOptions} value={partnerType} onChange={setPartnerType} />
-        <Selector label="Business role" options={roleOptions} value={roles[0]||"other"} onChange={v=>setRoles([v||"other"])} />
+        <MultiSelector label="Business roles" options={roleOptions} value={roles} onChange={setRoles} hasSearch triggerDisplay="badges" maxBadges={4} isRequired />
       </HStack>
       <HStack gap={3}>
         <TextInput label="Legal name" value={legalName} onChange={setLegalName} isRequired />
