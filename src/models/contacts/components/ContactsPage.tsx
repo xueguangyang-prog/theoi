@@ -78,6 +78,17 @@ export default function ContactsPage() {
   const [bankIban,setBankIban]=useState("");
   const [bankSwift,setBankSwift]=useState("");
   const [bankCurrency,setBankCurrency]=useState("USD");
+  const [customerCategory,setCustomerCategory]=useState("");
+  const [customerSegment,setCustomerSegment]=useState("");
+  const [salesChannel,setSalesChannel]=useState("direct");
+  const [customerTerms,setCustomerTerms]=useState("");
+  const [customerIncoterms,setCustomerIncoterms]=useState("");
+  const [customerIncotermsLocation,setCustomerIncotermsLocation]=useState("");
+  const [supplierCategory,setSupplierCategory]=useState("");
+  const [supplierReference,setSupplierReference]=useState("");
+  const [supplierTerms,setSupplierTerms]=useState("");
+  const [supplierLeadTime,setSupplierLeadTime]=useState("");
+  const [supplierMoq,setSupplierMoq]=useState("");
 
   async function checkSession() {
     try { const s=await contactsApi.session(); setAuthenticated(s.authenticated); }
@@ -115,9 +126,14 @@ export default function ContactsPage() {
   function formPayload():BusinessPartnerInput {
     return {partnerType:partnerType as "company"|"individual",legalName,tradingName,displayName,roles:roles as BusinessPartnerInput["roles"],countryOfRegistration:country,registrationNumber,industry,website,defaultCurrency:currency,preferredLanguage:language,email,phone,notes};
   }
+  function populateProfiles(d:BusinessPartnerDetail) {
+    const cp=d.customerProfile||{};const sp=d.supplierProfile||{};
+    setCustomerCategory(String(cp.customer_category||""));setCustomerSegment(String(cp.customer_segment||""));setSalesChannel(String(cp.sales_channel||"direct"));setCustomerTerms(String(cp.payment_terms||""));setCustomerIncoterms(String(cp.incoterms_code||""));setCustomerIncotermsLocation(String(cp.incoterms_location||""));
+    setSupplierCategory(String(sp.supplier_category||""));setSupplierReference(String(sp.supplier_reference||""));setSupplierTerms(String(sp.payment_terms||""));setSupplierLeadTime(String(sp.lead_time_days||""));setSupplierMoq(String(sp.minimum_order_quantity||""));
+  }
   async function openPartner(item:BusinessPartnerListItem) {
     setLoading(true);setError("");
-    try {setDetail(await contactsApi.get(item.id));setDetailTab("overview");setView("detail");setEditing(false);}
+    try {const d=await contactsApi.get(item.id);setDetail(d);populateProfiles(d);setDetailTab("overview");setView("detail");setEditing(false);}
     catch(e){setError(e instanceof Error?e.message:"Unable to load business partner.");}
     finally{setLoading(false);}
   }
@@ -126,17 +142,17 @@ export default function ContactsPage() {
     try {
       if(view==="create") {
         const created=await contactsApi.create(formPayload());
-        setDetail(await contactsApi.get(created.id));
+        const d=await contactsApi.get(created.id);setDetail(d);populateProfiles(d);
       } else if(detail) {
         await contactsApi.update(detail.item.id,formPayload());
-        setDetail(await contactsApi.get(detail.item.id));
+        const d=await contactsApi.get(detail.item.id);setDetail(d);populateProfiles(d);
         setEditing(false);
       }
       setView("detail");setDetailTab("overview");await loadPartners();
     } catch(e){setError(e instanceof Error?e.message:"Unable to save business partner.");}
     finally{setLoading(false);}
   }
-  async function refreshDetail() {if(detail)setDetail(await contactsApi.get(detail.item.id));}
+  async function refreshDetail() {if(detail){const d=await contactsApi.get(detail.item.id);setDetail(d);populateProfiles(d);}}
   async function addPerson() {
     if(!detail)return;setLoading(true);setError("");
     try {
@@ -160,6 +176,15 @@ export default function ContactsPage() {
     finally{setLoading(false);}
   }
 
+  async function saveProfiles() {
+    if(!detail)return;setLoading(true);setError("");
+    try {
+      if(detail.item.roles.includes("customer"))await contactsApi.saveCustomerProfile(detail.item.id,{customerCategory,customerSegment,salesChannel,paymentTerms:customerTerms,incotermsCode:customerIncoterms,incotermsLocation:customerIncotermsLocation});
+      if(detail.item.roles.includes("supplier"))await contactsApi.saveSupplierProfile(detail.item.id,{supplierCategory,supplierReference,paymentTerms:supplierTerms,leadTimeDays:supplierLeadTime?Number(supplierLeadTime):null,minimumOrderQuantity:supplierMoq});
+      await refreshDetail();
+    } catch(e) {setError(e instanceof Error?e.message:"Unable to save business profiles.");}
+    finally {setLoading(false);}
+  }
   async function addBank() {
     if(!detail)return;
     setLoading(true);setError("");
@@ -280,6 +305,16 @@ export default function ContactsPage() {
       </VStack>:null}
       {detailTab==="business"?<VStack gap={3}>
         <Heading level={2}>Business relationships</Heading>
+        {p.roles.includes("customer")?<VStack gap={2}><Heading level={3}>Customer profile</Heading>
+          <HStack gap={2}><TextInput label="Customer category" value={customerCategory} onChange={setCustomerCategory}/><TextInput label="Customer segment" value={customerSegment} onChange={setCustomerSegment}/></HStack>
+          <HStack gap={2}><Selector label="Sales channel" options={[{value:"direct",label:"Direct"},{value:"distributor",label:"Distributor"},{value:"online",label:"Online"},{value:"other",label:"Other"}]} value={salesChannel} onChange={v=>setSalesChannel(v||"direct")}/><TextInput label="Payment terms" value={customerTerms} onChange={setCustomerTerms}/></HStack>
+          <HStack gap={2}><TextInput label="Incoterms" value={customerIncoterms} onChange={setCustomerIncoterms}/><TextInput label="Incoterms location" value={customerIncotermsLocation} onChange={setCustomerIncotermsLocation}/></HStack>
+        </VStack>:null}
+        {p.roles.includes("supplier")?<VStack gap={2}><Heading level={3}>Supplier profile</Heading>
+          <HStack gap={2}><TextInput label="Supplier category" value={supplierCategory} onChange={setSupplierCategory}/><TextInput label="Supplier reference" value={supplierReference} onChange={setSupplierReference}/></HStack>
+          <HStack gap={2}><TextInput label="Payment terms" value={supplierTerms} onChange={setSupplierTerms}/><TextInput label="Lead time (days)" value={supplierLeadTime} onChange={setSupplierLeadTime}/><TextInput label="Minimum order quantity" value={supplierMoq} onChange={setSupplierMoq}/></HStack>
+        </VStack>:null}
+        <Button label={loading?"Saving…":"Save business profiles"} onClick={()=>void saveProfiles()} isDisabled={loading}/>
         {p.roles.includes("customer")?<VStack gap={2}><Heading level={3}>Customer profile</Heading><Field label="Customer category" value={detail.customerProfile?.customer_category}/><Field label="Segment" value={detail.customerProfile?.customer_segment}/><Field label="Sales channel" value={detail.customerProfile?.sales_channel}/><Field label="Payment terms" value={detail.customerProfile?.payment_terms}/><Field label="Incoterms" value={detail.customerProfile?.incoterms_code}/><Field label="Incoterms location" value={detail.customerProfile?.incoterms_location}/></VStack>:null}
         {p.roles.includes("supplier")?<VStack gap={2}><Heading level={3}>Supplier profile</Heading><Field label="Supplier category" value={detail.supplierProfile?.supplier_category}/><Field label="Supplier reference" value={detail.supplierProfile?.supplier_reference}/><Field label="Payment terms" value={detail.supplierProfile?.payment_terms}/><Field label="Lead time (days)" value={detail.supplierProfile?.lead_time_days}/><Field label="Minimum order quantity" value={detail.supplierProfile?.minimum_order_quantity}/></VStack>:null}
         <Text>Role-specific transaction terms are maintained by Sales and Purchasing. Contacts stores default master data only.</Text>
