@@ -8,7 +8,7 @@ interface D1Database {
   prepare(query: string): D1Statement;
   batch(statements: D1Statement[]): Promise<unknown[]>;
 }
-export interface Env { DB: D1Database; APP_PASSWORD: string; SESSION_SECRET: string; BANK_ENCRYPTION_KEY: string }
+interface R2BucketLike { put(key:string,value:ArrayBuffer,options?:{httpMetadata?:{contentType?:string}}):Promise<unknown>; get(key:string):Promise<{body:ReadableStream<Uint8Array>|null;httpMetadata?:{contentType?:string}}|null>; delete(key:string):Promise<void> }\nexport interface Env { DB: D1Database; FILES?: R2BucketLike; APP_PASSWORD: string; SESSION_SECRET: string; BANK_ENCRYPTION_KEY: string }
 
 type Role = "customer" | "supplier" | "agent" | "distributor" | "other";
 const roles: Role[] = ["customer", "supplier", "agent", "distributor", "other"];
@@ -182,6 +182,37 @@ async function addTaxId(db:D1Database,partnerId:string,input:Record<string,unkno
   return json({id},201);
 }
 
+
+function safeFileName(name:string) { return name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,160)||"document"; }
+async function uploadDocument(db:D1Database,files:R2BucketLike|undefined,partnerId:string,request:Request) {
+  if(!files)return json({error:"Document storage is not enabled for this account. Enable Cloudflare R2 and bind the theoi-documents bucket."},503);
+  const partner=await db.prepare("SELECT id FROM business_partners WHERE id=?").bind(partnerId).first();
+  if(!partner)return json({error:"Business partner not found."},404);
+  const form=await request.formData(),file=form.get("file");
+  if(!(file instanceof File))return json({error:"Choose a document to upload."},400);
+  if(file.size===0||file.size>10*1024*1024)return json({error:"File must be between 1 byte and 10 MB."},400);
+  const name=safeFileName(file.name),id=crypto.randomUUID(),key=`partners/${partnerId}/${id}-${name}`,timestamp=now();
+  await files.put(key,await file.arrayBuffer(),{httpMetadata:{contentType:file.type||"application/octet-stream"}});
+  try {
+    await db.prepare("INSERT INTO partner_documents(id,partner_id,object_key,file_name,content_type,file_size,category,uploaded_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,partnerId,key,file.name,file.type||"application/octet-stream",file.size,str(form.get("category"))||"other",timestamp,timestamp).run();
+  } catch(error) { await files.delete(key); throw error; }
+  return json({id},201);
+}
+async function downloadDocument(db:D1Database,files:R2BucketLike|undefined,partnerId:string,documentId:string) {
+  if(!files)return json({error:"Document storage is not enabled."},503);
+  const row=await db.prepare("SELECT object_key,file_name,content_type FROM partner_documents WHERE id=? AND partner_id=?").bind(documentId,partnerId).first<{object_key:string;file_name:string;content_type:string}>();
+  if(!row)return json({error:"Document not found."},404);
+  const object=await files.get(row.object_key);if(!object?.body)return json({error:"Document file is missing from storage."},404);
+  const name=row.file_name.replace(/["\\r\\n]/g,"_");
+  return new Response(object.body,{headers:{"Content-Type":row.content_type,"Content-Disposition":`attachment; filename="${name}"`,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+}
+async function removeDocument(db:D1Database,files:R2BucketLike|undefined,partnerId:string,documentId:string) {
+  if(!files)return json({error:"Document storage is not enabled."},503);
+  const row=await db.prepare("SELECT object_key FROM partner_documents WHERE id=? AND partner_id=?").bind(documentId,partnerId).first<{object_key:string}>();
+  if(!row)return json({error:"Document not found."},404);
+  await files.delete(row.object_key);await db.prepare("DELETE FROM partner_documents WHERE id=?").bind(documentId).run();
+  return json({deleted:true});
+}
 async function updatePerson(db:D1Database,id:string,input:Record<string,unknown>) {
   if(!str(input.firstName)||!str(input.lastName))return json({error:"First name and last name are required."},400);
   await db.prepare("UPDATE partner_people SET first_name=?,middle_name=?,last_name=?,salutation=?,job_title=?,department=?,responsibility=?,preferred_language=?,preferred_contact_method=?,is_primary=?,contact_status=?,notes=?,updated_at=? WHERE id=?").bind(str(input.firstName),opt(input.middleName),str(input.lastName),opt(input.salutation),opt(input.jobTitle),opt(input.department),opt(input.responsibility),opt(input.preferredLanguage),opt(input.preferredContactMethod),input.isPrimary?1:0,input.status||"active",opt(input.notes),now(),id).run();
@@ -236,6 +267,11 @@ export default {
       if(address&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_addresses",address[1]);
       const taxId=path.match(/^\/api\/contacts\/tax-ids\/([\w-]+)$/);
       if(taxId&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_tax_ids",taxId[1]);
+      const docs=path.match(/^\/api\/contacts\/([\w-]+)\/documents$/);
+      if(docs&&request.method==="POST")return await uploadDocument(env.DB,env.FILES,docs[1],request);
+      const doc=path.match(/^\/api\/contacts\/([\w-]+)\/documents\/([\w-]+)$/);
+      if(doc&&request.method==="GET")return await downloadDocument(env.DB,env.FILES,doc[1],doc[2]);
+      if(doc&&request.method==="DELETE")return await removeDocument(env.DB,env.FILES,doc[1],doc[2]);
       const bankId=path.match(/^\/api\/contacts\/bank-accounts\/([\w-]+)$/);
       if(bankId&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_bank_accounts",bankId[1]);
       const customer=path.match(/^\/api\/contacts\/([\w-]+)\/customer-profile$/);
