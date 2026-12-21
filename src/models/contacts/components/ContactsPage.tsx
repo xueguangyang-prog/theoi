@@ -272,7 +272,7 @@ export default function ContactsPage() {
   return (
     <VStack gap={4}>
       {pageHeader}
-      {error ? <Text color="danger">{error}</Text> : null}
+      {error ? <Text >{error}</Text> : null}
       <HStack gap={3} align="end">
         <TextInput label="Search business partners" value={query} onChange={setQuery} placeholder="Name, partner code, or registration number" />
         <Selector label="Business role" options={[{ value: "", label: "All roles" }, ...roleOptions]} value={role} onChange={setRole} />
