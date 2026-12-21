@@ -36,6 +36,10 @@ jobs:
           npm run astryx -- component SideNavCollapseButton
           npm run astryx -- component TabList
           npm run astryx -- component Tab
+          npm run astryx -- component Grid
+          npm run astryx -- component Section
+          npm run astryx -- component FormLayout
+          npm run astryx -- docs icons
           npm run astryx -- component TextInput
           npm run astryx -- component Selector
           npm run astryx -- component Table
