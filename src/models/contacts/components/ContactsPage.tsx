@@ -15,10 +15,10 @@ import { contactsApi, type BusinessPartnerDetail, type BusinessPartnerInput, typ
 type View = "list" | "create" | "detail";
 type DetailTab = "overview" | "general" | "contacts" | "addresses" | "business" | "financial" | "documents" | "notes";
 const roleOptions = [
-  {value:"customer",label:"Customer"},{value:"supplier",label:"Supplier"},
-  {value:"agent",label:"Agent"},{value:"distributor",label:"Distributor"},{value:"other",label:"Other"}
+  {value:"customer",label:"客户"},{value:"supplier",label:"供应商"},
+  {value:"agent",label:"代理商"},{value:"distributor",label:"经销商"},{value:"other",label:"其他"}
 ];
-const typeOptions = [{value:"company",label:"Company"},{value:"individual",label:"Individual"}];
+const typeOptions = [{value:"company",label:"企业"},{value:"individual",label:"个人"}];
 const statusOptions = [{value:"",label:"全部状态"},{value:"active",label:"启用"},{value:"inactive",label:"停用"},{value:"blocked",label:"已冻结"}];
 const countryOptions=[{value:"CN",label:"中国"},{value:"US",label:"美国"},{value:"JP",label:"日本"},{value:"DE",label:"德国"},{value:"GB",label:"英国"},{value:"FR",label:"法国"},{value:"IT",label:"意大利"},{value:"ES",label:"西班牙"},{value:"NL",label:"荷兰"},{value:"BE",label:"比利时"},{value:"CH",label:"瑞士"},{value:"AT",label:"奥地利"},{value:"SE",label:"瑞典"},{value:"NO",label:"挪威"},{value:"DK",label:"丹麦"},{value:"FI",label:"芬兰"},{value:"PL",label:"波兰"},{value:"CZ",label:"捷克"},{value:"PT",label:"葡萄牙"},{value:"IE",label:"爱尔兰"},{value:"CA",label:"加拿大"},{value:"MX",label:"墨西哥"},{value:"BR",label:"巴西"},{value:"AU",label:"澳大利亚"},{value:"NZ",label:"新西兰"},{value:"SG",label:"新加坡"},{value:"HK",label:"中国香港"},{value:"TW",label:"中国台湾"},{value:"KR",label:"韩国"},{value:"IN",label:"印度"},{value:"TH",label:"泰国"},{value:"VN",label:"越南"},{value:"MY",label:"马来西亚"},{value:"ID",label:"印度尼西亚"},{value:"PH",label:"菲律宾"},{value:"AE",label:"阿联酋"},{value:"SA",label:"沙特阿拉伯"},{value:"TR",label:"土耳其"},{value:"ZA",label:"南非"}];
 const currencyOptions=["USD","EUR","CNY","JPY","GBP","CHF","CAD","AUD","NZD","SGD","HKD","TWD","KRW","INR","THB","MYR","IDR","PHP","AED","SAR","TRY","ZAR"].map(value=>({value,label:value}));
