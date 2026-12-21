@@ -285,21 +285,21 @@ export default function ContactsPage({onRegisterLogout}:{onRegisterLogout:(handl
       {formTab==="basic"?<VStack gap={3}>
         <Heading level={2}>主体基本资料</Heading>
         <HStack wrap="wrap" gap={3}><Selector label="主体类型" options={[{value:"company",label:"企业"},{value:"individual",label:"个人"}]} value={partnerType} onChange={setPartnerType}/><MultiSelector label="业务角色（可多选）" options={[{value:"customer",label:"客户"},{value:"supplier",label:"供应商"},{value:"agent",label:"代理商"},{value:"distributor",label:"经销商"},{value:"other",label:"其他"}]} value={roles} onChange={setRoles} hasSearch triggerDisplay="badges" maxBadges={4}/></HStack>
-        <Grid columns={{minWidth:280,max:2}} gap={3}><TextInput label="法定名称" value={legalName} onChange={setLegalName} isRequired/><TextInput label="贸易名称" value={tradingName} onChange={setTradingName}/></HStack>
+        <Grid columns={{minWidth:280,max:2}} gap={3}><TextInput label="法定名称" value={legalName} onChange={setLegalName} isRequired/><TextInput label="贸易名称" value={tradingName} onChange={setTradingName}/></Grid>
         <TextInput label="显示名称" value={displayName} onChange={setDisplayName}/>
         <TextInput label="搜索关键词" value={searchKeywords} onChange={setSearchKeywords} placeholder="多个关键词用逗号分隔"/>
-        <Grid columns={{minWidth:220,max:3}} gap={3}><Selector label="主体状态" options={[{value:"active",label:"启用"},{value:"inactive",label:"停用"},{value:"blocked",label:"冻结"}]} value={businessStatus} onChange={setBusinessStatus}/><Selector label="默认币种" options={currencyOptions} value={currency} onChange={setCurrency}/><Selector label="首选语言" options={languageOptions} value={language} onChange={setLanguage}/></HStack>
-        <HStack wrap="wrap" gap={3}><TextInput label="所属行业" value={industry} onChange={setIndustry}/><TextInput label="官方网站" type="url" value={website} onChange={setWebsite} placeholder="https://"/></HStack>
+        <Grid columns={{minWidth:220,max:3}} gap={3}><Selector label="主体状态" options={[{value:"active",label:"启用"},{value:"inactive",label:"停用"},{value:"blocked",label:"冻结"}]} value={businessStatus} onChange={setBusinessStatus}/><Selector label="默认币种" options={currencyOptions} value={currency} onChange={setCurrency}/><Selector label="首选语言" options={languageOptions} value={language} onChange={setLanguage}/></Grid>
+        <Grid columns={{minWidth:280,max:2}} gap={3}><TextInput label="所属行业" value={industry} onChange={setIndustry}/><TextInput label="官方网站" type="url" value={website} onChange={setWebsite} placeholder="https://"/></Grid>
       </VStack>:null}
       {formTab==="registration"?<VStack gap={3}>
         <Heading level={2}>注册与企业识别信息</Heading>
-        <HStack wrap="wrap" gap={3}><Selector label="注册国家/地区" options={countryOptions} value={country} onChange={setCountry} placeholder="请选择国家或地区"/><TextInput label="注册编号" value={registrationNumber} onChange={setRegistrationNumber}/></HStack>
-        <HStack wrap="wrap" gap={3}><TextInput label="DUNS 编码" value={dunsNumber} onChange={setDunsNumber}/><TextInput label="LEI 编码" value={lei} onChange={setLei}/></Grid>
+        <Grid columns={{minWidth:280,max:2}} gap={3}><Selector label="注册国家/地区" options={countryOptions} value={country} onChange={setCountry} placeholder="请选择国家或地区"/><TextInput label="注册编号" value={registrationNumber} onChange={setRegistrationNumber}/></Grid>
+        <Grid columns={{minWidth:280,max:2}} gap={3}><TextInput label="DUNS 编码" value={dunsNumber} onChange={setDunsNumber}/><TextInput label="LEI 编码" value={lei} onChange={setLei}/></Grid>
         <Text>税号、VAT 及其他税务登记可在创建主体后进入基本资料页签维护，支持多条记录。</Text>
       </VStack>:null}
       {formTab==="communication"?<VStack gap={3}>
         <Heading level={2}>主体主要联系方式</Heading>
-        <HStack wrap="wrap" gap={3}><TextInput label="主要邮箱" type="email" value={email} onChange={setEmail}/><TextInput label="主要电话" type="tel" value={phone} onChange={setPhone}/></Grid>
+        <Grid columns={{minWidth:280,max:2}} gap={3}><TextInput label="主要邮箱" type="email" value={email} onChange={setEmail}/><TextInput label="主要电话" type="tel" value={phone} onChange={setPhone}/></Grid>
         <Text>创建主体后，可在联系人页签添加多位联系人并分别维护联系方式。</Text>
       </VStack>:null}
       {formTab==="notes"?<VStack gap={3}><Heading level={2}>内部备注</Heading><TextInput label="内部备注" value={notes} onChange={setNotes}/></VStack>:null}
