@@ -14,9 +14,6 @@ export default {
       });
     }
 
-    return Response.json(
-      { error: "Not Found" },
-      { status: 404 }
-    );
+    return Response.json({ error: "Not Found" }, { status: 404 });
   }
 };
