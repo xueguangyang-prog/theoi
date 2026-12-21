@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Badge } from "@astryxdesign/core/Badge";
+import { Badge } from "@astryxdesign/core/Badge";\nimport { Icon } from "@astryxdesign/core/Icon";
 import { Button } from "@astryxdesign/core/Button";
 import { FileInput } from "@astryxdesign/core/FileInput";
 import { MultiSelector } from "@astryxdesign/core/MultiSelector";
@@ -13,7 +13,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { contactsApi, type BusinessPartnerDetail, type BusinessPartnerInput, type BusinessPartnerListItem } from "../api";
 
 type View = "list" | "create" | "detail";
-type DetailTab = "overview" | "general" | "contacts" | "addresses" | "business" | "financial" | "documents" | "notes";
+type DetailTab = "overview" | "general" | "contacts" | "addresses" | "business" | "company" | "sales" | "purchasing" | "financial" | "documents" | "notes";
 const roleOptions = [
   {value:"customer",label:"客户"},{value:"supplier",label:"供应商"},
   {value:"agent",label:"代理商"},{value:"distributor",label:"经销商"},{value:"other",label:"其他"}
@@ -25,7 +25,7 @@ const currencyOptions=["USD","EUR","CNY","JPY","GBP","CHF","CAD","AUD","NZD","SG
 const languageOptions=[{value:"zh-CN",label:"简体中文"},{value:"en",label:"英语"},{value:"ja",label:"日语"},{value:"de",label:"德语"},{value:"fr",label:"法语"},{value:"es",label:"西班牙语"},{value:"it",label:"意大利语"},{value:"ko",label:"韩语"},{value:"pt",label:"葡萄牙语"}];
 const detailTabs: Array<{value:DetailTab;label:string}> = [
   {value:"overview",label:"概览"},{value:"general",label:"基本资料"},{value:"contacts",label:"联系人"},
-  {value:"addresses",label:"地址信息"},{value:"business",label:"业务资料"},{value:"financial",label:"财务"},
+  {value:"addresses",label:"地址信息"},{value:"business",label:"业务资料"},{value:"company",label:"公司代码"},{value:"sales",label:"销售范围"},{value:"purchasing",label:"采购组织"},{value:"financial",label:"财务"},
   {value:"documents",label:"文件"},{value:"notes",label:"备注"}
 ];
 const valueText=(value:unknown)=>value===null||value===undefined||value===""?"—":String(value);
@@ -315,7 +315,7 @@ export default function ContactsPage({onRegisterLogout}:{onRegisterLogout:(handl
         <HStack wrap="wrap" gap={2}><Button label="编辑" onClick={()=>{populateForm(p);setEditing(true);}} /><Button label="返回往来单位列表" variant="secondary" onClick={()=>setView("list")} /></HStack>
       </HStack>
       <TabList value={detailTab} onChange={v=>setDetailTab(v as DetailTab)} overflow="auto">
-        {detailTabs.map(t=><Tab key={t.value} value={t.value} label={t.label} />)}
+        {detailTabs.map(t=><Tab key={t.value} value={t.value}><HStack gap={1} align="center"><Icon icon={({overview:"layout-dashboard",general:"building-2",contacts:"users",addresses:"map-pin",business:"briefcase-business",company:"landmark",sales:"chart-no-axes-combined",purchasing:"shopping-cart",financial:"wallet",documents:"folder",notes:"notebook-pen"} as Record<string,string>)[t.value]}/><Text>{t.label}</Text></HStack></Tab>)}
       </TabList>
       {detailTab==="overview"?<VStack gap={3}>
         <Heading level={2}>往来单位概览</Heading>
@@ -372,6 +372,13 @@ export default function ContactsPage({onRegisterLogout}:{onRegisterLogout:(handl
         </VStack>:null}
         <Button label={loading?"Saving…":"Save business profiles"} onClick={()=>void saveProfiles()} isDisabled={loading}/>
         <Text>交易级条款由销售和采购模块维护；往来单位模块仅保存默认主数据。</Text>
+      </VStack>:null}
+      {detailTab==="company"||detailTab==="sales"||detailTab==="purchasing"?<VStack gap={3}>
+        <Heading level={2}>{detailTab==="company"?"公司代码数据":detailTab==="sales"?"销售范围数据":"采购组织数据"}</Heading>
+        <Text>按 SAP BP 组织层级维护。每个组织单位独立保存，可为同一往来单位添加多个组织视图。</Text>
+        <Text>现有组织记录：{detail.orgData.filter(r=>String(r.scope_type)===(detailTab==="company"?"company_code":detailTab==="sales"?"sales_area":"purchasing_org")).length} 条</Text>
+        <Table data={detail.orgData.filter(r=>String(r.scope_type)===(detailTab==="company"?"company_code":detailTab==="sales"?"sales_area":"purchasing_org"))} idKey="id" columns={[{key:"scope_key",header:"组织单位代码"},{key:"data",header:"已维护字段",renderCell:r=>Object.keys((r.data as Record<string,unknown>)||{}).join("、")||"—"},{key:"updated_at",header:"最后更新"}]}/>
+        <Text>组织层级数据模型与 API 已建立。下一步将把各组织层级的字段拆成对应的结构化表单和标准下拉选项，避免使用自由格式录入。</Text>
       </VStack>:null}
       {detailTab==="financial"?<VStack gap={3}>
         <Heading level={2}>财务信息</Heading>
