@@ -205,7 +205,6 @@ async function downloadDocument(db:D1Database,files:R2BucketLike|undefined,partn
   if(!row)return json({error:"Document not found."},404);
   const object=await files.get(row.object_key);if(!object?.body)return json({error:"Document file is missing from storage."},404);
   const name=row.file_name.split("\"").join("_").split(String.fromCharCode(10)).join("_").split(String.fromCharCode(13)).join("_");
-]/g,"_");
   return new Response(object.body,{headers:{"Content-Type":row.content_type,"Content-Disposition":`attachment; filename="${name}"`,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 }
 async function removeDocument(db:D1Database,files:R2BucketLike|undefined,partnerId:string,documentId:string) {
