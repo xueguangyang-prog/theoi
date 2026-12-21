@@ -11,7 +11,7 @@ export default function App() {
         <SideNavHeading
           heading="theoi"
           headerEndContent={
-            <SideNavCollapseButton label="Collapse navigation">
+            <SideNavCollapseButton label="Toggle navigation">
               <Icon icon="menu" />
             </SideNavCollapseButton>
           }
@@ -19,22 +19,7 @@ export default function App() {
       }
     >
       <SideNavSection title="Workspace">
-        <SideNavItem label="Overview" icon="home" href="/" />
         <SideNavItem label="Contacts" icon="people" href="/contacts" isSelected />
-        <SideNavItem label="Products" icon="box" href="/products" />
-        <SideNavItem label="CRM" icon="chat" href="/crm" />
-      </SideNavSection>
-      <SideNavSection title="Trade">
-        <SideNavItem label="Pricing" icon="tag" href="/pricing" />
-        <SideNavItem label="Quotations" icon="document" href="/quotations" />
-        <SideNavItem label="Sales Orders" icon="cart" href="/sales" />
-        <SideNavItem label="Purchases" icon="truck" href="/purchases" />
-      </SideNavSection>
-      <SideNavSection title="Operations">
-        <SideNavItem label="Inventory" icon="package" href="/inventory" />
-        <SideNavItem label="Logistics" icon="shipping" href="/logistics" />
-        <SideNavItem label="Finance" icon="wallet" href="/finance" />
-        <SideNavItem label="Reports" icon="chart" href="/reports" />
       </SideNavSection>
     </SideNav>
   );
