@@ -24,9 +24,9 @@ const countryOptions=[{value:"CN",label:"中国"},{value:"US",label:"美国"},{v
 const currencyOptions=["USD","EUR","CNY","JPY","GBP","CHF","CAD","AUD","NZD","SGD","HKD","TWD","KRW","INR","THB","MYR","IDR","PHP","AED","SAR","TRY","ZAR"].map(value=>({value,label:value}));
 const languageOptions=[{value:"zh-CN",label:"简体中文"},{value:"en",label:"英语"},{value:"ja",label:"日语"},{value:"de",label:"德语"},{value:"fr",label:"法语"},{value:"es",label:"西班牙语"},{value:"it",label:"意大利语"},{value:"ko",label:"韩语"},{value:"pt",label:"葡萄牙语"}];
 const detailTabs: Array<{value:DetailTab;label:string}> = [
-  {value:"overview",label:"Overview"},{value:"general",label:"General"},{value:"contacts",label:"Contacts"},
-  {value:"addresses",label:"Addresses"},{value:"business",label:"Business"},{value:"financial",label:"Financial"},
-  {value:"documents",label:"Documents"},{value:"notes",label:"Notes"}
+  {value:"overview",label:"概览"},{value:"general",label:"基本资料"},{value:"contacts",label:"联系人"},
+  {value:"addresses",label:"地址信息"},{value:"business",label:"业务资料"},{value:"financial",label:"财务"},
+  {value:"documents",label:"文件"},{value:"notes",label:"备注"}
 ];
 const valueText=(value:unknown)=>value===null||value===undefined||value===""?"—":String(value);
 const Field=({label,value}:{label:string;value:unknown})=><VStack gap={1}><Text color="secondary">{label}</Text><Text>{valueText(value)}</Text></VStack>;
@@ -67,6 +67,14 @@ export default function ContactsPage() {
   const [notes,setNotes]=useState("");
 
   const [personFirst,setPersonFirst]=useState("");
+  const [personMiddle,setPersonMiddle]=useState("");
+  const [personSalutation,setPersonSalutation]=useState("");
+  const [personResponsibility,setPersonResponsibility]=useState("");
+  const [personLanguage,setPersonLanguage]=useState("zh-CN");
+  const [personMethod,setPersonMethod]=useState("email");
+  const [personPrimary,setPersonPrimary]=useState(false);
+  const [personStatus,setPersonStatus]=useState("active");
+  const [personNotes,setPersonNotes]=useState("");
   const [personLast,setPersonLast]=useState("");
   const [personTitle,setPersonTitle]=useState("");
   const [personDepartment,setPersonDepartment]=useState("");
@@ -170,10 +178,10 @@ export default function ContactsPage() {
   async function addPerson() {
     if(!detail)return;setLoading(true);setError("");
     try {
-      const personInput={firstName:personFirst,lastName:personLast,jobTitle:personTitle,department:personDepartment,email:personEmail,phone:personPhone};
+      const personInput={firstName:personFirst,middleName:personMiddle,lastName:personLast,salutation:personSalutation,jobTitle:personTitle,department:personDepartment,responsibility:personResponsibility,preferredLanguage:personLanguage,preferredContactMethod:personMethod,isPrimary:personPrimary,status:personStatus as "active"|"inactive",notes:personNotes,email:personEmail,phone:personPhone};
       if(editingPersonId)await contactsApi.updatePerson(editingPersonId,personInput);
       else await contactsApi.addPerson(detail.item.id,personInput);
-      setEditingPersonId(null);setPersonFirst("");setPersonLast("");setPersonTitle("");setPersonDepartment("");setPersonEmail("");setPersonPhone("");await refreshDetail();
+      setEditingPersonId(null);setPersonFirst("");setPersonMiddle("");setPersonSalutation("");setPersonLast("");setPersonTitle("");setPersonDepartment("");setPersonResponsibility("");setPersonLanguage("zh-CN");setPersonMethod("email");setPersonPrimary(false);setPersonStatus("active");setPersonNotes("");setPersonEmail("");setPersonPhone("");await refreshDetail();
     } catch(e){setError(e instanceof Error?e.message:"Unable to add contact.");}
     finally{setLoading(false);}
   }
@@ -239,9 +247,9 @@ export default function ContactsPage() {
   if(authenticated===null)return <VStack gap={2}><Text>Checking secure session…</Text></VStack>;
   if(!authenticated)return (
     <VStack gap={3}>
-      <Heading level={1}>Sign in to theoi</Heading>
+      <Heading level={1}>登录 THEOI</Heading>
       <Text>This private workspace requires your access password.</Text>
-      <TextInput label="Access password" type="password" value={loginPassword} onChange={setLoginPassword} onEnter={()=>void login()} />
+      <TextInput label="访问密码" type="password" value={loginPassword} onChange={setLoginPassword} onEnter={()=>void login()} />
       {loginError?<Text>{loginError}</Text>:null}
       <Button label={loading?"Signing in…":"Sign in"} onClick={()=>void login()} isDisabled={loading||!loginPassword} />
     </VStack>
@@ -278,7 +286,7 @@ export default function ContactsPage() {
   );
 
   if(view==="create"||editing)return <VStack gap={4}>
-    <HStack align="center" justify="between"><Heading level={1}>{view==="create"?"New business partner":"Edit business partner"}</Heading><Button label="Back" variant="secondary" onClick={()=>{setView(view==="create"?"list":"detail");setEditing(false);}} /></HStack>
+    <HStack align="center" justify="between"><Heading level={1}>{view==="create"?"New business partner":"Edit business partner"}</Heading><Button label="返回" variant="secondary" onClick={()=>{setView(view==="create"?"list":"detail");setEditing(false);}} /></HStack>
     {error?<Text>{error}</Text>:null}{form}
   </VStack>;
 
@@ -293,103 +301,105 @@ export default function ContactsPage() {
             <Badge label={p.businessStatus} />{p.roles.map(r=><Badge key={r} label={r} />)}
           </HStack>
         </VStack>
-        <HStack gap={2}><Button label="Edit" onClick={()=>{populateForm(p);setEditing(true);}} /><Button label="Back to contacts" variant="secondary" onClick={()=>setView("list")} /></HStack>
+        <HStack gap={2}><Button label="编辑" onClick={()=>{populateForm(p);setEditing(true);}} /><Button label="返回往来单位列表" variant="secondary" onClick={()=>setView("list")} /></HStack>
       </HStack>
       <TabList value={detailTab} onChange={v=>setDetailTab(v as DetailTab)} overflow="auto">
         {detailTabs.map(t=><Tab key={t.value} value={t.value} label={t.label} />)}
       </TabList>
       {detailTab==="overview"?<VStack gap={3}>
-        <Heading level={2}>Business partner overview</Heading>
-        <HStack gap={5}><Field label="Legal name" value={p.legalName}/><Field label="Country" value={p.countryOfRegistration}/><Field label="Default currency" value={p.defaultCurrency}/></HStack>
-        <HStack gap={5}><Field label="Email" value={p.email}/><Field label="Phone" value={p.phone}/><Field label="Website" value={p.website}/></HStack>
-        <HStack gap={5}><Field label="Industry" value={p.industry}/><Field label="Registration number" value={p.registrationNumber}/><Field label="Preferred language" value={p.preferredLanguage}/></HStack>
+        <Heading level={2}>往来单位概览</Heading>
+        <HStack gap={5}><Field label="法定名称" value={p.legalName}/><Field label="国家/地区" value={p.countryOfRegistration}/><Field label="默认币种" value={p.defaultCurrency}/></HStack>
+        <HStack gap={5}><Field label="邮箱" value={p.email}/><Field label="电话" value={p.phone}/><Field label="官方网站" value={p.website}/></HStack>
+        <HStack gap={5}><Field label="所属行业" value={p.industry}/><Field label="注册编号" value={p.registrationNumber}/><Field label="首选语言" value={p.preferredLanguage}/></HStack>
       </VStack>:null}
       {detailTab==="general"?<VStack gap={3}>
-        <Heading level={2}>General information</Heading>
-        <HStack gap={5}><Field label="Legal name" value={p.legalName}/><Field label="Trading name" value={p.tradingName}/><Field label="Display name" value={p.displayName}/></HStack>
-        <HStack gap={5}><Field label="Registration country" value={p.countryOfRegistration}/><Field label="Registration number" value={p.registrationNumber}/><Field label="DUNS" value={p.dunsNumber}/></HStack>
-        <HStack gap={5}><Field label="LEI" value={p.lei}/><Field label="Industry" value={p.industry}/><Field label="Website" value={p.website}/></HStack>
-        <HStack gap={5}><Field label="Currency" value={p.defaultCurrency}/><Field label="Language" value={p.preferredLanguage}/><Field label="Status" value={p.businessStatus}/></HStack>
-        <Heading level={2}>Tax registrations</Heading>
+        <Heading level={2}>基本资料</Heading>
+        <HStack gap={5}><Field label="法定名称" value={p.legalName}/><Field label="贸易名称" value={p.tradingName}/><Field label="显示名称" value={p.displayName}/></HStack>
+        <HStack gap={5}><Field label="Registration country" value={p.countryOfRegistration}/><Field label="注册编号" value={p.registrationNumber}/><Field label="DUNS" value={p.dunsNumber}/></HStack>
+        <HStack gap={5}><Field label="LEI" value={p.lei}/><Field label="所属行业" value={p.industry}/><Field label="官方网站" value={p.website}/></HStack>
+        <HStack gap={5}><Field label="Currency" value={p.defaultCurrency}/><Field label="Language" value={p.preferredLanguage}/><Field label="状态" value={p.businessStatus}/></HStack>
+        <Heading level={2}>税务登记</Heading>
         <Table data={detail.taxIds} idKey="id" columns={[
           {key:"tax_id_type",header:"Type"},{key:"country_code",header:"Country"},{key:"identifier",header:"Identifier"},{key:"is_primary",header:"Primary",renderCell:r=>r.is_primary?"Yes":"No"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="tax"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("tax",String(r.id))}/>}
         ]}/>
-        <HStack gap={2}><Selector label="Tax ID type" options={[{value:"tax",label:"Tax ID"},{value:"vat",label:"VAT"},{value:"registration",label:"Registration"},{value:"other",label:"Other"}]} value={taxType} onChange={v=>setTaxType(v||"tax")}/><TextInput label="Country" value={taxCountry} onChange={setTaxCountry}/><TextInput label="Identifier" value={taxIdentifier} onChange={setTaxIdentifier}/><Button label="Add tax ID" onClick={()=>void addTax()} isDisabled={!taxIdentifier.trim()}/></HStack>
+        <HStack gap={2}><Selector label="税务编号类型" options={[{value:"tax",label:"Tax ID"},{value:"vat",label:"VAT"},{value:"registration",label:"Registration"},{value:"other",label:"Other"}]} value={taxType} onChange={v=>setTaxType(v||"tax")}/><Selector label="国家/地区" options={countryOptions} value={taxCountry} onChange={setTaxCountry}/><TextInput label="识别号码" value={taxIdentifier} onChange={setTaxIdentifier}/><Button label="添加税务编号" onClick={()=>void addTax()} isDisabled={!taxIdentifier.trim()}/></HStack>
       </VStack>:null}
       {detailTab==="contacts"?<VStack gap={3}>
-        <Heading level={2}>People and communication</Heading>
+        <Heading level={2}>联系人及联系方式</Heading>
         <Table data={detail.people} idKey="id" columns={[
-          {key:"first_name",header:"First name"},{key:"last_name",header:"Last name"},{key:"job_title",header:"Job title"},{key:"department",header:"Department"},{key:"responsibility",header:"Responsibility"},{key:"email",header:"Email"},{key:"phone",header:"Phone"},{key:"contact_status",header:"Status"},{key:"id",header:"Actions",renderCell:r=><HStack gap={1}><Button label="Edit" variant="secondary" onClick={()=>{setEditingPersonId(String(r.id));setPersonFirst(String(r.first_name||""));setPersonLast(String(r.last_name||""));setPersonTitle(String(r.job_title||""));setPersonDepartment(String(r.department||""));setPersonEmail(String(r.email||""));setPersonPhone(String(r.phone||""));}}/><Button label={pendingDelete?.type==="person"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("person",String(r.id))}/></HStack>}
+          {key:"first_name",header:"First name"},{key:"last_name",header:"Last name"},{key:"job_title",header:"Job title"},{key:"department",header:"Department"},{key:"responsibility",header:"Responsibility"},{key:"email",header:"Email"},{key:"phone",header:"Phone"},{key:"contact_status",header:"Status"},{key:"id",header:"Actions",renderCell:r=><HStack gap={1}><Button label="编辑" variant="secondary" onClick={()=>{setEditingPersonId(String(r.id));setPersonFirst(String(r.first_name||""));setPersonMiddle(String(r.middle_name||""));setPersonSalutation(String(r.salutation||""));setPersonLast(String(r.last_name||""));setPersonTitle(String(r.job_title||""));setPersonDepartment(String(r.department||""));setPersonResponsibility(String(r.responsibility||""));setPersonLanguage(String(r.preferred_language||"zh-CN"));setPersonMethod(String(r.preferred_contact_method||"email"));setPersonPrimary(Boolean(r.is_primary));setPersonStatus(String(r.contact_status||"active"));setPersonNotes(String(r.notes||""));setPersonEmail(String(r.email||""));setPersonPhone(String(r.phone||""));}}/><Button label={pendingDelete?.type==="person"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("person",String(r.id))}/></HStack>}
         ]}/>
         <Heading level={2}>{editingPersonId?"Edit contact person":"Add contact person"}</Heading>
-        <HStack gap={2}><TextInput label="First name" value={personFirst} onChange={setPersonFirst}/><TextInput label="Last name" value={personLast} onChange={setPersonLast}/></HStack>
-        <HStack gap={2}><TextInput label="Job title" value={personTitle} onChange={setPersonTitle}/><TextInput label="Department" value={personDepartment} onChange={setPersonDepartment}/></HStack>
-        <HStack gap={2}><TextInput label="Email" type="email" value={personEmail} onChange={setPersonEmail}/><TextInput label="Phone" type="tel" value={personPhone} onChange={setPersonPhone}/><Button label={editingPersonId?"Save contact":"Add contact"} onClick={()=>void addPerson()} isDisabled={!personFirst.trim()||!personLast.trim()}/></HStack>
+        <HStack gap={2}><TextInput label="称谓" value={personSalutation} onChange={setPersonSalutation}/><TextInput label="名" value={personFirst} onChange={setPersonFirst}/><TextInput label="中间名" value={personMiddle} onChange={setPersonMiddle}/><TextInput label="姓" value={personLast} onChange={setPersonLast}/></HStack>
+        <HStack gap={2}><TextInput label="职位" value={personTitle} onChange={setPersonTitle}/><TextInput label="部门" value={personDepartment} onChange={setPersonDepartment}/><TextInput label="职责" value={personResponsibility} onChange={setPersonResponsibility}/></HStack>
+        <HStack gap={2}><TextInput label="邮箱" type="email" value={personEmail} onChange={setPersonEmail}/><TextInput label="电话" type="tel" value={personPhone} onChange={setPersonPhone}/></HStack>
+        <HStack gap={2}><Selector label="首选语言" options={languageOptions} value={personLanguage} onChange={setPersonLanguage}/><Selector label="首选联系方式" options={[{value:"email",label:"邮箱"},{value:"phone",label:"电话"},{value:"whatsapp",label:"WhatsApp"}]} value={personMethod} onChange={setPersonMethod}/><Selector label="联系人状态" options={[{value:"active",label:"启用"},{value:"inactive",label:"停用"}]} value={personStatus} onChange={setPersonStatus}/></HStack>
+        <HStack gap={2}><Selector label="主要联系人" options={[{value:"false",label:"否"},{value:"true",label:"是"}]} value={personPrimary?"true":"false"} onChange={v=>setPersonPrimary(v==="true")}/><TextInput label="备注" value={personNotes} onChange={setPersonNotes}/><Button label={editingPersonId?"保存联系人":"添加联系人"} onClick={()=>void addPerson()} isDisabled={!personFirst.trim()||!personLast.trim()}/></HStack>
       </VStack>:null}
       {detailTab==="addresses"?<VStack gap={3}>
-        <Heading level={2}>Addresses</Heading>
+        <Heading level={2}>地址信息</Heading>
         <Table data={detail.addresses} idKey="id" columns={[
           {key:"address_name",header:"Address"},{key:"purposes",header:"Purpose"},{key:"street_address",header:"Street"},{key:"city",header:"City"},{key:"country_code",header:"Country"},{key:"postal_code",header:"Postal code"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="address"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("address",String(r.id))}/>}
         ]}/>
-        <Heading level={2}>Add address</Heading>
-        <HStack gap={2}><TextInput label="Address name" value={addressName} onChange={setAddressName}/><Selector label="Purpose" options={[{value:"registered",label:"Registered"},{value:"office",label:"Office"},{value:"billing",label:"Billing"},{value:"shipping",label:"Shipping"},{value:"warehouse",label:"Warehouse"},{value:"other",label:"Other"}]} value={addressPurpose} onChange={v=>setAddressPurpose(v||"office")}/></HStack>
-        <HStack gap={2}><TextInput label="Street address" value={addressStreet} onChange={setAddressStreet}/><TextInput label="City" value={addressCity} onChange={setAddressCity}/></HStack>
-        <HStack gap={2}><TextInput label="Country code" value={addressCountry} onChange={v=>setAddressCountry(v.toUpperCase())}/><TextInput label="Postal code" value={addressPostal} onChange={setAddressPostal}/><Button label="Add address" onClick={()=>void addAddress()} isDisabled={!addressCountry.trim()||!addressStreet.trim()}/></HStack>
+        <Heading level={2}>添加地址</Heading>
+        <HStack gap={2}><TextInput label="地址名称" value={addressName} onChange={setAddressName}/><Selector label="地址用途" options={[{value:"registered",label:"Registered"},{value:"office",label:"Office"},{value:"billing",label:"Billing"},{value:"shipping",label:"Shipping"},{value:"warehouse",label:"Warehouse"},{value:"other",label:"Other"}]} value={addressPurpose} onChange={v=>setAddressPurpose(v||"office")}/></HStack>
+        <HStack gap={2}><TextInput label="街道地址" value={addressStreet} onChange={setAddressStreet}/><TextInput label="城市" value={addressCity} onChange={setAddressCity}/></HStack>
+        <HStack gap={2}><Selector label="国家/地区" options={countryOptions} value={addressCountry} onChange={setAddressCountry} placeholder="请选择国家/地区"/><TextInput label="邮政编码" value={addressPostal} onChange={setAddressPostal}/><Button label="添加地址" onClick={()=>void addAddress()} isDisabled={!addressCountry.trim()||!addressStreet.trim()}/></HStack>
       </VStack>:null}
       {detailTab==="business"?<VStack gap={3}>
-        <Heading level={2}>Business relationships</Heading>
-        {p.roles.includes("customer")?<VStack gap={2}><Heading level={3}>Customer profile</Heading>
-          <HStack gap={2}><TextInput label="Customer category" value={customerCategory} onChange={setCustomerCategory}/><TextInput label="Customer segment" value={customerSegment} onChange={setCustomerSegment}/></HStack>
-          <HStack gap={2}><Selector label="Sales channel" options={[{value:"direct",label:"Direct"},{value:"distributor",label:"Distributor"},{value:"online",label:"Online"},{value:"other",label:"Other"}]} value={salesChannel} onChange={v=>setSalesChannel(v||"direct")}/><TextInput label="Payment terms" value={customerTerms} onChange={setCustomerTerms}/></HStack>
-          <HStack gap={2}><TextInput label="Incoterms" value={customerIncoterms} onChange={setCustomerIncoterms}/><TextInput label="Incoterms location" value={customerIncotermsLocation} onChange={setCustomerIncotermsLocation}/></HStack>
+        <Heading level={2}>业务关系</Heading>
+        {p.roles.includes("customer")?<VStack gap={2}><Heading level={3}>客户资料</Heading>
+          <HStack gap={2}><TextInput label="客户类别" value={customerCategory} onChange={setCustomerCategory}/><TextInput label="客户细分" value={customerSegment} onChange={setCustomerSegment}/></HStack>
+          <HStack gap={2}><Selector label="销售渠道" options={[{value:"direct",label:"Direct"},{value:"distributor",label:"Distributor"},{value:"online",label:"Online"},{value:"other",label:"Other"}]} value={salesChannel} onChange={v=>setSalesChannel(v||"direct")}/><TextInput label="付款条件" value={customerTerms} onChange={setCustomerTerms}/></HStack>
+          <HStack gap={2}><TextInput label="贸易术语" value={customerIncoterms} onChange={setCustomerIncoterms}/><TextInput label="贸易术语地点" value={customerIncotermsLocation} onChange={setCustomerIncotermsLocation}/></HStack>
         </VStack>:null}
-        {p.roles.includes("supplier")?<VStack gap={2}><Heading level={3}>Supplier profile</Heading>
-          <HStack gap={2}><TextInput label="Supplier category" value={supplierCategory} onChange={setSupplierCategory}/><TextInput label="Supplier reference" value={supplierReference} onChange={setSupplierReference}/></HStack>
-          <HStack gap={2}><TextInput label="Payment terms" value={supplierTerms} onChange={setSupplierTerms}/><TextInput label="Lead time (days)" value={supplierLeadTime} onChange={setSupplierLeadTime}/><TextInput label="Minimum order quantity" value={supplierMoq} onChange={setSupplierMoq}/></HStack>
+        {p.roles.includes("supplier")?<VStack gap={2}><Heading level={3}>供应商资料</Heading>
+          <HStack gap={2}><TextInput label="供应商类别" value={supplierCategory} onChange={setSupplierCategory}/><TextInput label="供应商参考编号" value={supplierReference} onChange={setSupplierReference}/></HStack>
+          <HStack gap={2}><TextInput label="付款条件" value={supplierTerms} onChange={setSupplierTerms}/><TextInput label="交货周期（天）" value={supplierLeadTime} onChange={setSupplierLeadTime}/><TextInput label="最小起订量" value={supplierMoq} onChange={setSupplierMoq}/></HStack>
         </VStack>:null}
         <Button label={loading?"Saving…":"Save business profiles"} onClick={()=>void saveProfiles()} isDisabled={loading}/>
         <Text>Role-specific transaction terms are maintained by Sales and Purchasing. Contacts stores default master data only.</Text>
       </VStack>:null}
       {detailTab==="financial"?<VStack gap={3}>
-        <Heading level={2}>Financial information</Heading>
-        <HStack gap={5}><Field label="Default currency" value={p.defaultCurrency}/><Field label="Customer payment terms" value={detail.customerProfile?.payment_terms}/><Field label="Supplier payment terms" value={detail.supplierProfile?.payment_terms}/></HStack>
-        <Heading level={2}>Bank accounts</Heading>
+        <Heading level={2}>财务信息</Heading>
+        <HStack gap={5}><Field label="默认币种" value={p.defaultCurrency}/><Field label="客户付款条件" value={detail.customerProfile?.payment_terms}/><Field label="供应商付款条件" value={detail.supplierProfile?.payment_terms}/></HStack>
+        <Heading level={2}>银行账户</Heading>
         <Table data={detail.bankAccounts} idKey="id" columns={[
           {key:"bank_name",header:"Bank"},{key:"bank_country",header:"Country"},{key:"account_holder",header:"Account holder"},
           {key:"account_number_last4",header:"Account ending",renderCell:r=>r.account_number_last4?`•••• ${r.account_number_last4}`:"—"},
           {key:"iban_last4",header:"IBAN ending",renderCell:r=>r.iban_last4?`•••• ${r.iban_last4}`:"—"},
           {key:"swift_bic",header:"SWIFT/BIC"},{key:"currency_code",header:"Currency"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="bank"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("bank",String(r.id))}/>}
         ]}/>
-        <Heading level={3}>Add bank account</Heading>
+        <Heading level={3}>添加银行账户</Heading>
         <Text>Account and IBAN values are encrypted before they are stored. Only masked endings are returned.</Text>
-        <HStack gap={2}><TextInput label="Bank name" value={bankName} onChange={setBankName}/><TextInput label="Bank country" value={bankCountry} onChange={setBankCountry}/><TextInput label="Account holder" value={bankHolder} onChange={setBankHolder}/></HStack>
-        <HStack gap={2}><TextInput label="Account number" type="password" value={bankNumber} onChange={setBankNumber}/><TextInput label="IBAN" type="password" value={bankIban} onChange={setBankIban}/></HStack>
-        <HStack gap={2}><TextInput label="SWIFT/BIC" value={bankSwift} onChange={setBankSwift}/><TextInput label="Bank currency" value={bankCurrency} onChange={v=>setBankCurrency(v.toUpperCase())}/><Button label="Add bank account" onClick={()=>void addBank()} isDisabled={!bankName.trim()||!bankCountry.trim()||!bankHolder.trim()||(!bankNumber.trim()&&!bankIban.trim())}/></HStack>
+        <HStack gap={2}><TextInput label="银行名称" value={bankName} onChange={setBankName}/><Selector label="银行所在国家/地区" options={countryOptions} value={bankCountry} onChange={setBankCountry}/><TextInput label="账户持有人" value={bankHolder} onChange={setBankHolder}/></HStack>
+        <HStack gap={2}><TextInput label="银行账号" type="password" value={bankNumber} onChange={setBankNumber}/><TextInput label="IBAN" type="password" value={bankIban} onChange={setBankIban}/></HStack>
+        <HStack gap={2}><TextInput label="SWIFT/BIC" value={bankSwift} onChange={setBankSwift}/><TextInput label="账户币种" value={bankCurrency} onChange={v=>setBankCurrency(v.toUpperCase())}/><Button label="添加银行账户" onClick={()=>void addBank()} isDisabled={!bankName.trim()||!bankCountry.trim()||!bankHolder.trim()||(!bankNumber.trim()&&!bankIban.trim())}/></HStack>
       </VStack>:null}
-      {detailTab==="documents"?<VStack gap={2}><Heading level={2}>Documents</Heading><Table data={detail.documents} idKey="id" columns={[{key:"file_name",header:"File name",renderCell:doc=><a href={`/api/contacts/${p.id}/documents/${String(doc.id)}`}>{String(doc.file_name)}</a>},{key:"category",header:"Category"},{key:"content_type",header:"File type"},{key:"file_size",header:"Size (bytes)"},{key:"uploaded_at",header:"Uploaded"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="document"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("document",String(r.id))}/>}]}/>{detail.documents.length===0?<Text>No documents have been linked to this business partner.</Text>:null}<FileInput label="Upload a document" value={docFile} onChange={file=>setDocFile(file instanceof File?file:null)} mode="dropzone" maxSize={10485760} accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"/><Button label={loading?"Uploading…":"Upload document"} onClick={()=>void uploadDocument()} isDisabled={!docFile||loading}/><Text>Maximum file size: 10 MB.</Text></VStack>:null}
-      {detailTab==="notes"?<VStack gap={2}><Heading level={2}>Internal notes</Heading><Text>{valueText(p.notes)}</Text><Button label="Edit notes and general information" onClick={()=>{populateForm(p);setEditing(true);}}/></VStack>:null}
+      {detailTab==="documents"?<VStack gap={2}><Heading level={2}>文件</Heading><Table data={detail.documents} idKey="id" columns={[{key:"file_name",header:"File name",renderCell:doc=><a href={`/api/contacts/${p.id}/documents/${String(doc.id)}`}>{String(doc.file_name)}</a>},{key:"category",header:"Category"},{key:"content_type",header:"File type"},{key:"file_size",header:"Size (bytes)"},{key:"uploaded_at",header:"Uploaded"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="document"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("document",String(r.id))}/>}]}/>{detail.documents.length===0?<Text>No documents have been linked to this business partner.</Text>:null}<FileInput label="上传文件" value={docFile} onChange={file=>setDocFile(file instanceof File?file:null)} mode="dropzone" maxSize={10485760} accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"/><Button label={loading?"Uploading…":"Upload document"} onClick={()=>void uploadDocument()} isDisabled={!docFile||loading}/><Text>Maximum file size: 10 MB.</Text></VStack>:null}
+      {detailTab==="notes"?<VStack gap={2}><Heading level={2}>内部备注</Heading><Text>{valueText(p.notes)}</Text><Button label="Edit notes and general information" onClick={()=>{populateForm(p);setEditing(true);}}/></VStack>:null}
       {pendingDelete?<Button label="Cancel pending deletion" variant="secondary" onClick={()=>setPendingDelete(null)}/>:null}
       {error?<Text>{error}</Text>:null}
     </VStack>;
   }
   return <VStack gap={4}>
     <HStack align="center" justify="between">
-      <VStack gap={1}><Heading level={1}>Contacts</Heading><Text>Manage customers, suppliers, and business partner master data.</Text></VStack>
-      <HStack gap={2}><Button label="Sign out" variant="secondary" onClick={()=>void logout()}/><Button label="New business partner" onClick={()=>{resetForm();setView("create");setError("");}}/></HStack>
+      <VStack gap={1}><Heading level={1}>往来单位</Heading><Text>Manage customers, suppliers, and business partner master data.</Text></VStack>
+      <HStack gap={2}><Button label="退出登录" variant="secondary" onClick={()=>void logout()}/><Button label="新建往来单位" onClick={()=>{resetForm();setView("create");setError("");}}/></HStack>
     </HStack>
     {error?<Text>{error}</Text>:null}
     <HStack gap={3} align="end">
-      <TextInput label="Search business partners" value={query} onChange={setQuery} placeholder="Name, code, or registration number"/>
-      <Selector label="Business role" options={[{value:"",label:"All roles"},...roleOptions]} value={role} onChange={v=>setRole(v||"")}/>
-      <Selector label="Status" options={statusOptions} value={status} onChange={v=>setStatus(v||"")}/>
+      <TextInput label="搜索往来单位" value={query} onChange={setQuery} placeholder="Name, code, or registration number"/>
+      <Selector label="业务角色" options={[{value:"",label:"All roles"},...roleOptions]} value={role} onChange={v=>setRole(v||"")}/>
+      <Selector label="状态" options={statusOptions} value={status} onChange={v=>setStatus(v||"")}/>
     </HStack>
-    <HStack align="center" justify="between"><Heading level={2}>Business partners</Heading><Text>{loading?"Loading…":`${items.length} records`}</Text></HStack>
+    <HStack align="center" justify="between"><Heading level={2}>往来单位</Heading><Text>{loading?"Loading…":`${items.length} records`}</Text></HStack>
     <Table data={items as unknown as Array<Record<string, unknown>>} idKey="id" hasHover columns={[
       {key:"displayName",header:"Business partner",renderCell:row=>{const item=row as unknown as BusinessPartnerListItem;return <Button label={item.displayName} variant="secondary" onClick={()=>void openPartner(item)}/>;}},
       {key:"partnerCode",header:"Partner code"},{key:"roles",header:"Roles",renderCell:row=>(row as unknown as BusinessPartnerListItem).roles.join(", ")},
       {key:"countryOfRegistration",header:"Country"},{key:"businessStatus",header:"Status",renderCell:row=><Badge label={(row as unknown as BusinessPartnerListItem).businessStatus}/>},
       {key:"email",header:"Primary email"}
     ]}/>
-    {!loading&&items.length===0?<VStack gap={2}><Text>No business partners found.</Text><Button label="Create your first business partner" onClick={()=>{resetForm();setView("create");}}/></VStack>:null}
+    {!loading&&items.length===0?<VStack gap={2}><Text>No business partners found.</Text><Button label="创建第一条往来单位记录" onClick={()=>{resetForm();setView("create");}}/></VStack>:null}
   </VStack>;
 }
