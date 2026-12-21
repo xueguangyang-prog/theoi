@@ -286,6 +286,10 @@ export default {
       const detail=path.match(/^\/api\/contacts\/([\w-]+)$/);
       if(detail?.[1]&&request.method==="GET")return await getPartner(env.DB,detail[1]);
       if(detail?.[1]&&request.method==="PUT")return await updatePartner(env.DB,detail[1],await request.json() as Record<string,unknown>);
+      const orgData=path.match(/^\/api\/contacts\/([\w-]+)\/org-data$/);
+      if(orgData?.[1]&&request.method==="PUT")return await saveOrgData(env.DB,orgData[1],await request.json() as Record<string,unknown>);
+      const relationships=path.match(/^\/api\/contacts\/([\w-]+)\/relationships$/);
+      if(relationships?.[1]&&request.method==="POST")return await addRelationship(env.DB,relationships[1],await request.json() as Record<string,unknown>);
       const people=path.match(/^\/api\/contacts\/([\w-]+)\/people$/);
       if(people?.[1]&&request.method==="POST")return await addPerson(env.DB,people[1],await request.json() as Record<string,unknown>);
       const addresses=path.match(/^\/api\/contacts\/([\w-]+)\/addresses$/);
@@ -294,7 +298,7 @@ export default {
       if(tax?.[1]&&request.method==="POST")return await addTaxId(env.DB,tax[1],await request.json() as Record<string,unknown>);
       const bank=path.match(/^\/api\/contacts\/([\w-]+)\/bank-accounts$/);
       if(bank?.[1]&&request.method==="POST")return await addBankAccount(env.DB,bank[1],await request.json() as Record<string,unknown>,env);
-      const person=path.match(/^\/api\/contacts\/people\/([\w-]+)$/);
+      const relationship=path.match(/^\/api\/contacts\/relationships\/([\w-]+)$/);\n      if(relationship?.[1]&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_relationships",relationship[1]);\n      const person=path.match(/^\/api\/contacts\/people\/([\w-]+)$/);
       if(person?.[1]&&request.method==="PUT")return await updatePerson(env.DB,person[1],await request.json() as Record<string,unknown>);
       if(person?.[1]&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_people",person[1]);
       const address=path.match(/^\/api\/contacts\/addresses\/([\w-]+)$/);
