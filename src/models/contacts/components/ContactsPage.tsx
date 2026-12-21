@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
-import { Icon } from "@astryxdesign/core/Icon";
 import { Button } from "@astryxdesign/core/Button";
 import { FileInput } from "@astryxdesign/core/FileInput";
 import { MultiSelector } from "@astryxdesign/core/MultiSelector";
