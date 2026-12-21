@@ -254,7 +254,7 @@ export default {
     }
     if(path==="/api/auth/session"&&request.method==="GET")return json({authenticated:await isAuthenticated(request,env.SESSION_SECRET)});
     if(path==="/api/auth/logout"&&request.method==="POST"){
-      const secure=new URL(request.url).protocol==="https:"?"; Secure":"";
+      const secure=new URL(request.url).protocol==="https:" ? "; Secure" : "";
       return json({authenticated:false},200,{"Set-Cookie":`theoi_session=; HttpOnly${secure}; SameSite=Strict; Path=/; Max-Age=0`});
     }
     if(!path.startsWith("/api/"))return json({error:"Not Found"},404);
@@ -275,7 +275,7 @@ export default {
       if(bank?.[1]&&request.method==="POST")return await addBankAccount(env.DB,bank[1],await request.json() as Record<string,unknown>,env);
       const person=path.match(/^\/api\/contacts\/people\/([\w-]+)$/);
       if(person?.[1]&&request.method==="PUT")return await updatePerson(env.DB,person[1],await request.json() as Record<string,unknown>);
-      if(person&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_people",person[1]);
+      if(person?.[1]&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_people",person[1]);
       const address=path.match(/^\/api\/contacts\/addresses\/([\w-]+)$/);
       if(address?.[1]&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_addresses",address[1]);
       const taxId=path.match(/^\/api\/contacts\/tax-ids\/([\w-]+)$/);
@@ -284,7 +284,7 @@ export default {
       if(docs?.[1]&&request.method==="POST")return await uploadDocument(env.DB,env.FILES,docs[1],request);
       const doc=path.match(/^\/api\/contacts\/([\w-]+)\/documents\/([\w-]+)$/);
       if(doc?.[1]&&request.method==="GET")return await downloadDocument(env.DB,env.FILES,doc[1],doc[2]);
-      if(doc&&request.method==="DELETE")return await removeDocument(env.DB,env.FILES,doc[1],doc[2]);
+      if(doc?.[1]&&doc[2]&&request.method==="DELETE")return await removeDocument(env.DB,env.FILES,doc[1],doc[2]);
       const bankId=path.match(/^\/api\/contacts\/bank-accounts\/([\w-]+)$/);
       if(bankId?.[1]&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_bank_accounts",bankId[1]);
       const customer=path.match(/^\/api\/contacts\/([\w-]+)\/customer-profile$/);
