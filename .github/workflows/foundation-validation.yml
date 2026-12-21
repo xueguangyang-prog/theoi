@@ -2,7 +2,7 @@ name: Foundation validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feature/**"]
   workflow_dispatch:
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22.12.0"
+          node-version: "22.19.0"
 
       - name: Generate dependency lockfile
         run: npm install --package-lock-only --ignore-scripts
@@ -30,8 +30,23 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Read pinned Astryx component contracts
+        run: |
+          npm run astryx -- component SideNav
+          npm run astryx -- component SideNavCollapseButton
+          npm run astryx -- component TabList
+          npm run astryx -- component Tab
+          npm run astryx -- component TextInput
+          npm run astryx -- component Selector
+          npm run astryx -- component Table
+          npm run astryx -- component FileInput
+          npm run astryx -- component CheckboxInput MultiSelector
+
       - name: Type-check foundation
         run: npm run typecheck
+
+      - name: Build application
+        run: npm run build
 
       - name: Commit generated lockfile
         if: success()

@@ -1,0 +1,394 @@
+import { useEffect, useState } from "react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { FileInput } from "@astryxdesign/core/FileInput";
+import { MultiSelector } from "@astryxdesign/core/MultiSelector";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Tab, TabList } from "@astryxdesign/core/TabList";
+import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
+import { HStack } from "@astryxdesign/core/HStack";
+import { VStack } from "@astryxdesign/core/VStack";
+import { contactsApi, type BusinessPartnerDetail, type BusinessPartnerInput, type BusinessPartnerListItem } from "../api";
+
+type View = "list" | "create" | "detail";
+type DetailTab = "overview" | "general" | "contacts" | "addresses" | "business" | "financial" | "documents" | "notes";
+const roleOptions = [
+  {value:"customer",label:"Customer"},{value:"supplier",label:"Supplier"},
+  {value:"agent",label:"Agent"},{value:"distributor",label:"Distributor"},{value:"other",label:"Other"}
+];
+const typeOptions = [{value:"company",label:"Company"},{value:"individual",label:"Individual"}];
+const statusOptions = [{value:"",label:"All statuses"},{value:"active",label:"Active"},{value:"inactive",label:"Inactive"},{value:"blocked",label:"Blocked"}];
+const detailTabs: Array<{value:DetailTab;label:string}> = [
+  {value:"overview",label:"Overview"},{value:"general",label:"General"},{value:"contacts",label:"Contacts"},
+  {value:"addresses",label:"Addresses"},{value:"business",label:"Business"},{value:"financial",label:"Financial"},
+  {value:"documents",label:"Documents"},{value:"notes",label:"Notes"}
+];
+const valueText=(value:unknown)=>value===null||value===undefined||value===""?"—":String(value);
+const Field=({label,value}:{label:string;value:unknown})=><VStack gap={1}><Text color="secondary">{label}</Text><Text>{valueText(value)}</Text></VStack>;
+
+export default function ContactsPage() {
+  const [authenticated,setAuthenticated]=useState<boolean|null>(null);
+  const [loginPassword,setLoginPassword]=useState("");
+  const [loginError,setLoginError]=useState("");
+  const [view,setView]=useState<View>("list");
+  const [items,setItems]=useState<BusinessPartnerListItem[]>([]);
+  const [detail,setDetail]=useState<BusinessPartnerDetail|null>(null);
+  const [query,setQuery]=useState("");
+  const [role,setRole]=useState("");
+  const [status,setStatus]=useState("");
+  const [detailTab,setDetailTab]=useState<DetailTab>("overview");
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState("");
+  const [editing,setEditing]=useState(false);
+
+  const [partnerType,setPartnerType]=useState("company");
+  const [legalName,setLegalName]=useState("");
+  const [tradingName,setTradingName]=useState("");
+  const [displayName,setDisplayName]=useState("");
+  const [roles,setRoles]=useState<string[]>(["customer"]);
+  const [country,setCountry]=useState("");
+  const [registrationNumber,setRegistrationNumber]=useState("");
+  const [industry,setIndustry]=useState("");
+  const [website,setWebsite]=useState("");
+  const [currency,setCurrency]=useState("USD");
+  const [language,setLanguage]=useState("en");
+  const [email,setEmail]=useState("");
+  const [phone,setPhone]=useState("");
+  const [notes,setNotes]=useState("");
+
+  const [personFirst,setPersonFirst]=useState("");
+  const [personLast,setPersonLast]=useState("");
+  const [personTitle,setPersonTitle]=useState("");
+  const [personDepartment,setPersonDepartment]=useState("");
+  const [personEmail,setPersonEmail]=useState("");
+  const [personPhone,setPersonPhone]=useState("");
+  const [editingPersonId,setEditingPersonId]=useState<string|null>(null);
+  const [addressName,setAddressName]=useState("");
+  const [addressPurpose,setAddressPurpose]=useState("office");
+  const [addressCountry,setAddressCountry]=useState("");
+  const [addressCity,setAddressCity]=useState("");
+  const [addressStreet,setAddressStreet]=useState("");
+  const [addressPostal,setAddressPostal]=useState("");
+  const [taxType,setTaxType]=useState("tax");
+  const [taxCountry,setTaxCountry]=useState("");
+  const [taxIdentifier,setTaxIdentifier]=useState("");
+  const [bankName,setBankName]=useState("");
+  const [bankCountry,setBankCountry]=useState("");
+  const [bankHolder,setBankHolder]=useState("");
+  const [bankNumber,setBankNumber]=useState("");
+  const [bankIban,setBankIban]=useState("");
+  const [bankSwift,setBankSwift]=useState("");
+  const [bankCurrency,setBankCurrency]=useState("USD");
+  const [customerCategory,setCustomerCategory]=useState("");
+  const [customerSegment,setCustomerSegment]=useState("");
+  const [salesChannel,setSalesChannel]=useState("direct");
+  const [customerTerms,setCustomerTerms]=useState("");
+  const [customerIncoterms,setCustomerIncoterms]=useState("");
+  const [customerIncotermsLocation,setCustomerIncotermsLocation]=useState("");
+  const [supplierCategory,setSupplierCategory]=useState("");
+  const [supplierReference,setSupplierReference]=useState("");
+  const [supplierTerms,setSupplierTerms]=useState("");
+  const [supplierLeadTime,setSupplierLeadTime]=useState("");
+  const [supplierMoq,setSupplierMoq]=useState("");
+  const [docFile,setDocFile]=useState<File|null>(null);
+  const [pendingDelete,setPendingDelete]=useState<{type:"person"|"address"|"tax"|"bank"|"document";id:string}|null>(null);
+
+  async function checkSession() {
+    try { const s=await contactsApi.session(); setAuthenticated(s.authenticated); }
+    catch { setAuthenticated(false); }
+  }
+  useEffect(()=>{void checkSession();},[]);
+  async function login() {
+    setLoginError("");setLoading(true);
+    try { await contactsApi.login(loginPassword);setAuthenticated(true);setLoginPassword(""); }
+    catch(e){setLoginError(e instanceof Error?e.message:"Sign-in failed.");}
+    finally{setLoading(false);}
+  }
+  async function logout() { await contactsApi.logout();setAuthenticated(false);setDetail(null);setItems([]); }
+  async function loadPartners() {
+    if(!authenticated)return;
+    setLoading(true);setError("");
+    try {const result=await contactsApi.list({q:query,role,status,limit:100});setItems(result.items);}
+    catch(e){setError(e instanceof Error?e.message:"Unable to load business partners.");}
+    finally{setLoading(false);}
+  }
+  useEffect(()=>{if(authenticated)void loadPartners();},[authenticated,query,role,status]);
+
+  function toggleRole(value:string,checked:boolean) {setRoles(current=>checked?[...new Set([...current,value])]:current.filter(r=>r!==value));}
+  function resetForm() {
+    setPartnerType("company");setLegalName("");setTradingName("");setDisplayName("");setRoles(["customer"]);
+    setCountry("");setRegistrationNumber("");setIndustry("");setWebsite("");setCurrency("USD");setLanguage("en");
+    setEmail("");setPhone("");setNotes("");
+  }
+  function populateForm(item:BusinessPartnerListItem) {
+    setPartnerType(item.partnerType);setLegalName(item.legalName);setTradingName(item.tradingName||"");
+    setDisplayName(item.displayName);setRoles(item.roles);setCountry(item.countryOfRegistration||"");
+    setRegistrationNumber(item.registrationNumber||"");setIndustry(item.industry||"");setWebsite(item.website||"");
+    setCurrency(item.defaultCurrency||"USD");setLanguage(item.preferredLanguage||"en");
+    setEmail(item.email||"");setPhone(item.phone||"");setNotes(item.notes||"");
+  }
+  function formPayload():BusinessPartnerInput {
+    return {partnerType:partnerType as "company"|"individual",legalName,tradingName,displayName,roles:roles as BusinessPartnerInput["roles"],countryOfRegistration:country,registrationNumber,industry,website,defaultCurrency:currency,preferredLanguage:language,email,phone,notes};
+  }
+  function populateProfiles(d:BusinessPartnerDetail) {
+    const cp=d.customerProfile||{};const sp=d.supplierProfile||{};
+    setCustomerCategory(String(cp.customer_category||""));setCustomerSegment(String(cp.customer_segment||""));setSalesChannel(String(cp.sales_channel||"direct"));setCustomerTerms(String(cp.payment_terms||""));setCustomerIncoterms(String(cp.incoterms_code||""));setCustomerIncotermsLocation(String(cp.incoterms_location||""));
+    setSupplierCategory(String(sp.supplier_category||""));setSupplierReference(String(sp.supplier_reference||""));setSupplierTerms(String(sp.payment_terms||""));setSupplierLeadTime(String(sp.lead_time_days||""));setSupplierMoq(String(sp.minimum_order_quantity||""));
+  }
+  async function openPartner(item:BusinessPartnerListItem) {
+    setLoading(true);setError("");
+    try {const d=await contactsApi.get(item.id);setDetail(d);populateProfiles(d);setDetailTab("overview");setView("detail");setEditing(false);}
+    catch(e){setError(e instanceof Error?e.message:"Unable to load business partner.");}
+    finally{setLoading(false);}
+  }
+  async function savePartner() {
+    setLoading(true);setError("");
+    try {
+      if(view==="create") {
+        const created=await contactsApi.create(formPayload());
+        const d=await contactsApi.get(created.id);setDetail(d);populateProfiles(d);
+      } else if(detail) {
+        await contactsApi.update(detail.item.id,formPayload());
+        const d=await contactsApi.get(detail.item.id);setDetail(d);populateProfiles(d);
+        setEditing(false);
+      }
+      setView("detail");setDetailTab("overview");await loadPartners();
+    } catch(e){setError(e instanceof Error?e.message:"Unable to save business partner.");}
+    finally{setLoading(false);}
+  }
+  async function refreshDetail() {if(detail){const d=await contactsApi.get(detail.item.id);setDetail(d);populateProfiles(d);}}
+  async function addPerson() {
+    if(!detail)return;setLoading(true);setError("");
+    try {
+      const personInput={firstName:personFirst,lastName:personLast,jobTitle:personTitle,department:personDepartment,email:personEmail,phone:personPhone};
+      if(editingPersonId)await contactsApi.updatePerson(editingPersonId,personInput);
+      else await contactsApi.addPerson(detail.item.id,personInput);
+      setEditingPersonId(null);setPersonFirst("");setPersonLast("");setPersonTitle("");setPersonDepartment("");setPersonEmail("");setPersonPhone("");await refreshDetail();
+    } catch(e){setError(e instanceof Error?e.message:"Unable to add contact.");}
+    finally{setLoading(false);}
+  }
+  async function addAddress() {
+    if(!detail)return;setLoading(true);setError("");
+    try {
+      await contactsApi.addAddress(detail.item.id,{addressName,purposes:[addressPurpose],countryCode:addressCountry,city:addressCity,streetAddress:addressStreet,postalCode:addressPostal});
+      setAddressName("");setAddressCity("");setAddressStreet("");setAddressPostal("");await refreshDetail();
+    } catch(e){setError(e instanceof Error?e.message:"Unable to add address.");}
+    finally{setLoading(false);}
+  }
+  async function addTax() {
+    if(!detail)return;setLoading(true);setError("");
+    try {await contactsApi.addTaxId(detail.item.id,{type:taxType,countryCode:taxCountry,identifier:taxIdentifier});setTaxIdentifier("");await refreshDetail();}
+    catch(e){setError(e instanceof Error?e.message:"Unable to add tax ID.");}
+    finally{setLoading(false);}
+  }
+
+  async function saveProfiles() {
+    if(!detail)return;setLoading(true);setError("");
+    try {
+      if(detail.item.roles.includes("customer"))await contactsApi.saveCustomerProfile(detail.item.id,{customerCategory,customerSegment,salesChannel,paymentTerms:customerTerms,incotermsCode:customerIncoterms,incotermsLocation:customerIncotermsLocation});
+      if(detail.item.roles.includes("supplier"))await contactsApi.saveSupplierProfile(detail.item.id,{supplierCategory,supplierReference,paymentTerms:supplierTerms,leadTimeDays:supplierLeadTime?Number(supplierLeadTime):null,minimumOrderQuantity:supplierMoq});
+      await refreshDetail();
+    } catch(e) {setError(e instanceof Error?e.message:"Unable to save business profiles.");}
+    finally {setLoading(false);}
+  }
+  async function confirmDelete() {
+    if(!detail||!pendingDelete)return;
+    setLoading(true);setError("");
+    try {
+      const {type,id}=pendingDelete;
+      if(type==="person")await contactsApi.deletePerson(id);
+      if(type==="address")await contactsApi.deleteAddress(id);
+      if(type==="tax")await contactsApi.deleteTaxId(id);
+      if(type==="bank")await contactsApi.deleteBankAccount(id);
+      if(type==="document")await contactsApi.deleteDocument(detail.item.id,id);
+      setPendingDelete(null);await refreshDetail();
+    } catch(e) {setError(e instanceof Error?e.message:"Unable to delete record.");}
+    finally {setLoading(false);}
+  }
+  function deleteAction(type:"person"|"address"|"tax"|"bank"|"document",id:string) {
+    if(pendingDelete?.type===type&&pendingDelete.id===id)void confirmDelete();
+    else setPendingDelete({type,id});
+  }
+  async function uploadDocument() {
+    if(!detail||!docFile)return;setLoading(true);setError("");
+    try {await contactsApi.uploadDocument(detail.item.id,docFile);setDocFile(null);await refreshDetail();}
+    catch(e){setError(e instanceof Error?e.message:"Unable to upload document.");}
+    finally{setLoading(false);}
+  }
+  async function addBank() {
+    if(!detail)return;
+    setLoading(true);setError("");
+    try {
+      await contactsApi.addBankAccount(detail.item.id,{bankName,bankCountry,accountHolder:bankHolder,accountNumber:bankNumber,iban:bankIban,swiftBic:bankSwift,currencyCode:bankCurrency});
+      setBankNumber("");setBankIban("");await refreshDetail();
+    } catch(e) { setError(e instanceof Error?e.message:"Unable to add bank account."); }
+    finally { setLoading(false); }
+  }
+
+
+  if(authenticated===null)return <VStack gap={2}><Text>Checking secure session…</Text></VStack>;
+  if(!authenticated)return (
+    <VStack gap={3}>
+      <Heading level={1}>Sign in to theoi</Heading>
+      <Text>This private workspace requires your access password.</Text>
+      <TextInput label="Access password" type="password" value={loginPassword} onChange={setLoginPassword} onEnter={()=>void login()} />
+      {loginError?<Text>{loginError}</Text>:null}
+      <Button label={loading?"Signing in…":"Sign in"} onClick={()=>void login()} isDisabled={loading||!loginPassword} />
+    </VStack>
+  );
+
+  const form=(
+    <VStack gap={3}>
+      <Heading level={2}>General information</Heading>
+      <HStack gap={3}>
+        <Selector label="Partner type" options={typeOptions} value={partnerType} onChange={setPartnerType} />
+        <MultiSelector label="Business roles" options={roleOptions} value={roles} onChange={setRoles} hasSearch triggerDisplay="badges" maxBadges={4} />
+      </HStack>
+      <HStack gap={3}>
+        <TextInput label="Legal name" value={legalName} onChange={setLegalName} isRequired />
+        <TextInput label="Trading name" value={tradingName} onChange={setTradingName} />
+      </HStack>
+      <TextInput label="Display name" value={displayName} onChange={setDisplayName} />
+      <HStack gap={3}>
+        <TextInput label="Country of registration" value={country} onChange={setCountry} placeholder="ISO country code" />
+        <TextInput label="Registration number" value={registrationNumber} onChange={setRegistrationNumber} />
+      </HStack>
+      <HStack gap={3}>
+        <TextInput label="Industry" value={industry} onChange={setIndustry} />
+        <TextInput label="Website" type="url" value={website} onChange={setWebsite} placeholder="https://" />
+      </HStack>
+      <HStack gap={3}>
+        <TextInput label="Default currency" value={currency} onChange={v=>setCurrency(v.toUpperCase())} />
+        <TextInput label="Preferred language" value={language} onChange={setLanguage} />
+      </HStack>
+      <Heading level={2}>Primary communication</Heading>
+      <HStack gap={3}>
+        <TextInput label="Email" type="email" value={email} onChange={setEmail} />
+        <TextInput label="Phone" type="tel" value={phone} onChange={setPhone} />
+      </HStack>
+      <TextInput label="Internal notes" value={notes} onChange={setNotes} />
+      <HStack gap={2}>
+        <Button label={loading?"Saving…":view==="create"?"Create business partner":"Save changes"} onClick={()=>void savePartner()} isDisabled={loading||!legalName.trim()||roles.length===0} />
+        <Button label="Cancel" variant="secondary" onClick={()=>{setView(view==="create"?"list":"detail");setEditing(false);}} />
+      </HStack>
+    </VStack>
+  );
+
+  if(view==="create"||editing)return <VStack gap={4}>
+    <HStack align="center" justify="between"><Heading level={1}>{view==="create"?"New business partner":"Edit business partner"}</Heading><Button label="Back" variant="secondary" onClick={()=>{setView(view==="create"?"list":"detail");setEditing(false);}} /></HStack>
+    {error?<Text>{error}</Text>:null}{form}
+  </VStack>;
+
+  if(view==="detail"&&detail) {
+    const p=detail.item;
+    return <VStack gap={4}>
+      <HStack align="center" justify="between">
+        <VStack gap={1}>
+          <Heading level={1}>{p.displayName}</Heading>
+          <HStack align="center" gap={2}>
+            <Text>{p.partnerCode}</Text><Badge label={p.partnerType==="company"?"Company":"Individual"} />
+            <Badge label={p.businessStatus} />{p.roles.map(r=><Badge key={r} label={r} />)}
+          </HStack>
+        </VStack>
+        <HStack gap={2}><Button label="Edit" onClick={()=>{populateForm(p);setEditing(true);}} /><Button label="Back to contacts" variant="secondary" onClick={()=>setView("list")} /></HStack>
+      </HStack>
+      <TabList value={detailTab} onChange={v=>setDetailTab(v as DetailTab)} overflow="auto">
+        {detailTabs.map(t=><Tab key={t.value} value={t.value} label={t.label} />)}
+      </TabList>
+      {detailTab==="overview"?<VStack gap={3}>
+        <Heading level={2}>Business partner overview</Heading>
+        <HStack gap={5}><Field label="Legal name" value={p.legalName}/><Field label="Country" value={p.countryOfRegistration}/><Field label="Default currency" value={p.defaultCurrency}/></HStack>
+        <HStack gap={5}><Field label="Email" value={p.email}/><Field label="Phone" value={p.phone}/><Field label="Website" value={p.website}/></HStack>
+        <HStack gap={5}><Field label="Industry" value={p.industry}/><Field label="Registration number" value={p.registrationNumber}/><Field label="Preferred language" value={p.preferredLanguage}/></HStack>
+      </VStack>:null}
+      {detailTab==="general"?<VStack gap={3}>
+        <Heading level={2}>General information</Heading>
+        <HStack gap={5}><Field label="Legal name" value={p.legalName}/><Field label="Trading name" value={p.tradingName}/><Field label="Display name" value={p.displayName}/></HStack>
+        <HStack gap={5}><Field label="Registration country" value={p.countryOfRegistration}/><Field label="Registration number" value={p.registrationNumber}/><Field label="DUNS" value={p.dunsNumber}/></HStack>
+        <HStack gap={5}><Field label="LEI" value={p.lei}/><Field label="Industry" value={p.industry}/><Field label="Website" value={p.website}/></HStack>
+        <HStack gap={5}><Field label="Currency" value={p.defaultCurrency}/><Field label="Language" value={p.preferredLanguage}/><Field label="Status" value={p.businessStatus}/></HStack>
+        <Heading level={2}>Tax registrations</Heading>
+        <Table data={detail.taxIds} idKey="id" columns={[
+          {key:"tax_id_type",header:"Type"},{key:"country_code",header:"Country"},{key:"identifier",header:"Identifier"},{key:"is_primary",header:"Primary",renderCell:r=>r.is_primary?"Yes":"No"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="tax"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("tax",String(r.id))}/>}
+        ]}/>
+        <HStack gap={2}><Selector label="Tax ID type" options={[{value:"tax",label:"Tax ID"},{value:"vat",label:"VAT"},{value:"registration",label:"Registration"},{value:"other",label:"Other"}]} value={taxType} onChange={v=>setTaxType(v||"tax")}/><TextInput label="Country" value={taxCountry} onChange={setTaxCountry}/><TextInput label="Identifier" value={taxIdentifier} onChange={setTaxIdentifier}/><Button label="Add tax ID" onClick={()=>void addTax()} isDisabled={!taxIdentifier.trim()}/></HStack>
+      </VStack>:null}
+      {detailTab==="contacts"?<VStack gap={3}>
+        <Heading level={2}>People and communication</Heading>
+        <Table data={detail.people} idKey="id" columns={[
+          {key:"first_name",header:"First name"},{key:"last_name",header:"Last name"},{key:"job_title",header:"Job title"},{key:"department",header:"Department"},{key:"responsibility",header:"Responsibility"},{key:"email",header:"Email"},{key:"phone",header:"Phone"},{key:"contact_status",header:"Status"},{key:"id",header:"Actions",renderCell:r=><HStack gap={1}><Button label="Edit" variant="secondary" onClick={()=>{setEditingPersonId(String(r.id));setPersonFirst(String(r.first_name||""));setPersonLast(String(r.last_name||""));setPersonTitle(String(r.job_title||""));setPersonDepartment(String(r.department||""));setPersonEmail(String(r.email||""));setPersonPhone(String(r.phone||""));}}/><Button label={pendingDelete?.type==="person"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("person",String(r.id))}/></HStack>}
+        ]}/>
+        <Heading level={2}>{editingPersonId?"Edit contact person":"Add contact person"}</Heading>
+        <HStack gap={2}><TextInput label="First name" value={personFirst} onChange={setPersonFirst}/><TextInput label="Last name" value={personLast} onChange={setPersonLast}/></HStack>
+        <HStack gap={2}><TextInput label="Job title" value={personTitle} onChange={setPersonTitle}/><TextInput label="Department" value={personDepartment} onChange={setPersonDepartment}/></HStack>
+        <HStack gap={2}><TextInput label="Email" type="email" value={personEmail} onChange={setPersonEmail}/><TextInput label="Phone" type="tel" value={personPhone} onChange={setPersonPhone}/><Button label={editingPersonId?"Save contact":"Add contact"} onClick={()=>void addPerson()} isDisabled={!personFirst.trim()||!personLast.trim()}/></HStack>
+      </VStack>:null}
+      {detailTab==="addresses"?<VStack gap={3}>
+        <Heading level={2}>Addresses</Heading>
+        <Table data={detail.addresses} idKey="id" columns={[
+          {key:"address_name",header:"Address"},{key:"purposes",header:"Purpose"},{key:"street_address",header:"Street"},{key:"city",header:"City"},{key:"country_code",header:"Country"},{key:"postal_code",header:"Postal code"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="address"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("address",String(r.id))}/>}
+        ]}/>
+        <Heading level={2}>Add address</Heading>
+        <HStack gap={2}><TextInput label="Address name" value={addressName} onChange={setAddressName}/><Selector label="Purpose" options={[{value:"registered",label:"Registered"},{value:"office",label:"Office"},{value:"billing",label:"Billing"},{value:"shipping",label:"Shipping"},{value:"warehouse",label:"Warehouse"},{value:"other",label:"Other"}]} value={addressPurpose} onChange={v=>setAddressPurpose(v||"office")}/></HStack>
+        <HStack gap={2}><TextInput label="Street address" value={addressStreet} onChange={setAddressStreet}/><TextInput label="City" value={addressCity} onChange={setAddressCity}/></HStack>
+        <HStack gap={2}><TextInput label="Country code" value={addressCountry} onChange={v=>setAddressCountry(v.toUpperCase())}/><TextInput label="Postal code" value={addressPostal} onChange={setAddressPostal}/><Button label="Add address" onClick={()=>void addAddress()} isDisabled={!addressCountry.trim()||!addressStreet.trim()}/></HStack>
+      </VStack>:null}
+      {detailTab==="business"?<VStack gap={3}>
+        <Heading level={2}>Business relationships</Heading>
+        {p.roles.includes("customer")?<VStack gap={2}><Heading level={3}>Customer profile</Heading>
+          <HStack gap={2}><TextInput label="Customer category" value={customerCategory} onChange={setCustomerCategory}/><TextInput label="Customer segment" value={customerSegment} onChange={setCustomerSegment}/></HStack>
+          <HStack gap={2}><Selector label="Sales channel" options={[{value:"direct",label:"Direct"},{value:"distributor",label:"Distributor"},{value:"online",label:"Online"},{value:"other",label:"Other"}]} value={salesChannel} onChange={v=>setSalesChannel(v||"direct")}/><TextInput label="Payment terms" value={customerTerms} onChange={setCustomerTerms}/></HStack>
+          <HStack gap={2}><TextInput label="Incoterms" value={customerIncoterms} onChange={setCustomerIncoterms}/><TextInput label="Incoterms location" value={customerIncotermsLocation} onChange={setCustomerIncotermsLocation}/></HStack>
+        </VStack>:null}
+        {p.roles.includes("supplier")?<VStack gap={2}><Heading level={3}>Supplier profile</Heading>
+          <HStack gap={2}><TextInput label="Supplier category" value={supplierCategory} onChange={setSupplierCategory}/><TextInput label="Supplier reference" value={supplierReference} onChange={setSupplierReference}/></HStack>
+          <HStack gap={2}><TextInput label="Payment terms" value={supplierTerms} onChange={setSupplierTerms}/><TextInput label="Lead time (days)" value={supplierLeadTime} onChange={setSupplierLeadTime}/><TextInput label="Minimum order quantity" value={supplierMoq} onChange={setSupplierMoq}/></HStack>
+        </VStack>:null}
+        <Button label={loading?"Saving…":"Save business profiles"} onClick={()=>void saveProfiles()} isDisabled={loading}/>
+        <Text>Role-specific transaction terms are maintained by Sales and Purchasing. Contacts stores default master data only.</Text>
+      </VStack>:null}
+      {detailTab==="financial"?<VStack gap={3}>
+        <Heading level={2}>Financial information</Heading>
+        <HStack gap={5}><Field label="Default currency" value={p.defaultCurrency}/><Field label="Customer payment terms" value={detail.customerProfile?.payment_terms}/><Field label="Supplier payment terms" value={detail.supplierProfile?.payment_terms}/></HStack>
+        <Heading level={2}>Bank accounts</Heading>
+        <Table data={detail.bankAccounts} idKey="id" columns={[
+          {key:"bank_name",header:"Bank"},{key:"bank_country",header:"Country"},{key:"account_holder",header:"Account holder"},
+          {key:"account_number_last4",header:"Account ending",renderCell:r=>r.account_number_last4?`•••• ${r.account_number_last4}`:"—"},
+          {key:"iban_last4",header:"IBAN ending",renderCell:r=>r.iban_last4?`•••• ${r.iban_last4}`:"—"},
+          {key:"swift_bic",header:"SWIFT/BIC"},{key:"currency_code",header:"Currency"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="bank"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("bank",String(r.id))}/>}
+        ]}/>
+        <Heading level={3}>Add bank account</Heading>
+        <Text>Account and IBAN values are encrypted before they are stored. Only masked endings are returned.</Text>
+        <HStack gap={2}><TextInput label="Bank name" value={bankName} onChange={setBankName}/><TextInput label="Bank country" value={bankCountry} onChange={setBankCountry}/><TextInput label="Account holder" value={bankHolder} onChange={setBankHolder}/></HStack>
+        <HStack gap={2}><TextInput label="Account number" type="password" value={bankNumber} onChange={setBankNumber}/><TextInput label="IBAN" type="password" value={bankIban} onChange={setBankIban}/></HStack>
+        <HStack gap={2}><TextInput label="SWIFT/BIC" value={bankSwift} onChange={setBankSwift}/><TextInput label="Bank currency" value={bankCurrency} onChange={v=>setBankCurrency(v.toUpperCase())}/><Button label="Add bank account" onClick={()=>void addBank()} isDisabled={!bankName.trim()||!bankCountry.trim()||!bankHolder.trim()||(!bankNumber.trim()&&!bankIban.trim())}/></HStack>
+      </VStack>:null}
+      {detailTab==="documents"?<VStack gap={2}><Heading level={2}>Documents</Heading><Table data={detail.documents} idKey="id" columns={[{key:"file_name",header:"File name",renderCell:doc=><a href={`/api/contacts/${p.id}/documents/${String(doc.id)}`}>{String(doc.file_name)}</a>},{key:"category",header:"Category"},{key:"content_type",header:"File type"},{key:"file_size",header:"Size (bytes)"},{key:"uploaded_at",header:"Uploaded"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="document"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("document",String(r.id))}/>}]}/>{detail.documents.length===0?<Text>No documents have been linked to this business partner.</Text>:null}<FileInput label="Upload a document" value={docFile} onChange={file=>setDocFile(file instanceof File?file:null)} mode="dropzone" maxSize={10485760} accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"/><Button label={loading?"Uploading…":"Upload document"} onClick={()=>void uploadDocument()} isDisabled={!docFile||loading}/><Text>Maximum file size: 10 MB.</Text></VStack>:null}
+      {detailTab==="notes"?<VStack gap={2}><Heading level={2}>Internal notes</Heading><Text>{valueText(p.notes)}</Text><Button label="Edit notes and general information" onClick={()=>{populateForm(p);setEditing(true);}}/></VStack>:null}
+      {pendingDelete?<Button label="Cancel pending deletion" variant="secondary" onClick={()=>setPendingDelete(null)}/>:null}
+      {error?<Text>{error}</Text>:null}
+    </VStack>;
+  }
+  return <VStack gap={4}>
+    <HStack align="center" justify="between">
+      <VStack gap={1}><Heading level={1}>Contacts</Heading><Text>Manage customers, suppliers, and business partner master data.</Text></VStack>
+      <HStack gap={2}><Button label="Sign out" variant="secondary" onClick={()=>void logout()}/><Button label="New business partner" onClick={()=>{resetForm();setView("create");setError("");}}/></HStack>
+    </HStack>
+    {error?<Text>{error}</Text>:null}
+    <HStack gap={3} align="end">
+      <TextInput label="Search business partners" value={query} onChange={setQuery} placeholder="Name, code, or registration number"/>
+      <Selector label="Business role" options={[{value:"",label:"All roles"},...roleOptions]} value={role} onChange={v=>setRole(v||"")}/>
+      <Selector label="Status" options={statusOptions} value={status} onChange={v=>setStatus(v||"")}/>
+    </HStack>
+    <HStack align="center" justify="between"><Heading level={2}>Business partners</Heading><Text>{loading?"Loading…":`${items.length} records`}</Text></HStack>
+    <Table data={items as unknown as Array<Record<string, unknown>>} idKey="id" hasHover columns={[
+      {key:"displayName",header:"Business partner",renderCell:row=>{const item=row as unknown as BusinessPartnerListItem;return <Button label={item.displayName} variant="secondary" onClick={()=>void openPartner(item)}/>;}},
+      {key:"partnerCode",header:"Partner code"},{key:"roles",header:"Roles",renderCell:row=>(row as unknown as BusinessPartnerListItem).roles.join(", ")},
+      {key:"countryOfRegistration",header:"Country"},{key:"businessStatus",header:"Status",renderCell:row=><Badge label={(row as unknown as BusinessPartnerListItem).businessStatus}/>},
+      {key:"email",header:"Primary email"}
+    ]}/>
+    {!loading&&items.length===0?<VStack gap={2}><Text>No business partners found.</Text><Button label="Create your first business partner" onClick={()=>{resetForm();setView("create");}}/></VStack>:null}
+  </VStack>;
+}
