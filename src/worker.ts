@@ -8,7 +8,8 @@ interface D1Database {
   prepare(query: string): D1Statement;
   batch(statements: D1Statement[]): Promise<unknown[]>;
 }
-interface R2BucketLike { put(key:string,value:ArrayBuffer,options?:{httpMetadata?:{contentType?:string}}):Promise<unknown>; get(key:string):Promise<{body:ReadableStream<Uint8Array>|null;httpMetadata?:{contentType?:string}}|null>; delete(key:string):Promise<void> }\nexport interface Env { DB: D1Database; FILES?: R2BucketLike; APP_PASSWORD: string; SESSION_SECRET: string; BANK_ENCRYPTION_KEY: string }
+interface R2BucketLike { put(key:string,value:ArrayBuffer,options?:{httpMetadata?:{contentType?:string}}):Promise<unknown>; get(key:string):Promise<{body:ReadableStream<Uint8Array>|null;httpMetadata?:{contentType?:string}}|null>; delete(key:string):Promise<void> }
+export interface Env { DB: D1Database; FILES?: R2BucketLike; APP_PASSWORD: string; SESSION_SECRET: string; BANK_ENCRYPTION_KEY: string }
 
 type Role = "customer" | "supplier" | "agent" | "distributor" | "other";
 const roles: Role[] = ["customer", "supplier", "agent", "distributor", "other"];
@@ -203,7 +204,8 @@ async function downloadDocument(db:D1Database,files:R2BucketLike|undefined,partn
   const row=await db.prepare("SELECT object_key,file_name,content_type FROM partner_documents WHERE id=? AND partner_id=?").bind(documentId,partnerId).first<{object_key:string;file_name:string;content_type:string}>();
   if(!row)return json({error:"Document not found."},404);
   const object=await files.get(row.object_key);if(!object?.body)return json({error:"Document file is missing from storage."},404);
-  const name=row.file_name.replace(/["\\r\\n]/g,"_");
+  const name=row.file_name.replace(/["\\r\
+]/g,"_");
   return new Response(object.body,{headers:{"Content-Type":row.content_type,"Content-Disposition":`attachment; filename="${name}"`,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 }
 async function removeDocument(db:D1Database,files:R2BucketLike|undefined,partnerId:string,documentId:string) {
