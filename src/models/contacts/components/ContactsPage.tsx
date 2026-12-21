@@ -103,11 +103,20 @@ export default function ContactsPage() {
   const [customerTerms,setCustomerTerms]=useState("");
   const [customerIncoterms,setCustomerIncoterms]=useState("");
   const [customerIncotermsLocation,setCustomerIncotermsLocation]=useState("");
+  const [customerRegion,setCustomerRegion]=useState("");
+  const [customerCreditLimit,setCustomerCreditLimit]=useState("");
+  const [customerShipping,setCustomerShipping]=useState("");
+  const [customerSince,setCustomerSince]=useState("");
+  const [customerLeadSource,setCustomerLeadSource]=useState("");
   const [supplierCategory,setSupplierCategory]=useState("");
   const [supplierReference,setSupplierReference]=useState("");
   const [supplierTerms,setSupplierTerms]=useState("");
   const [supplierLeadTime,setSupplierLeadTime]=useState("");
   const [supplierMoq,setSupplierMoq]=useState("");
+  const [supplierIncoterms,setSupplierIncoterms]=useState("");
+  const [supplierIncotermsLocation,setSupplierIncotermsLocation]=useState("");
+  const [supplierCertifications,setSupplierCertifications]=useState("");
+  const [supplierStatus,setSupplierStatus]=useState("active");
   const [docFile,setDocFile]=useState<File|null>(null);
   const [pendingDelete,setPendingDelete]=useState<{type:"person"|"address"|"tax"|"bank"|"document";id:string}|null>(null);
 
@@ -151,7 +160,7 @@ export default function ContactsPage() {
   function populateProfiles(d:BusinessPartnerDetail) {
     const cp=d.customerProfile||{};const sp=d.supplierProfile||{};
     setCustomerCategory(String(cp.customer_category||""));setCustomerSegment(String(cp.customer_segment||""));setSalesChannel(String(cp.sales_channel||"direct"));setCustomerTerms(String(cp.payment_terms||""));setCustomerIncoterms(String(cp.incoterms_code||""));setCustomerIncotermsLocation(String(cp.incoterms_location||""));
-    setSupplierCategory(String(sp.supplier_category||""));setSupplierReference(String(sp.supplier_reference||""));setSupplierTerms(String(sp.payment_terms||""));setSupplierLeadTime(String(sp.lead_time_days||""));setSupplierMoq(String(sp.minimum_order_quantity||""));
+    setSupplierCategory(String(sp.supplier_category||""));setSupplierReference(String(sp.supplier_reference||""));setSupplierTerms(String(sp.payment_terms||""));setSupplierLeadTime(String(sp.lead_time_days||""));setSupplierMoq(String(sp.minimum_order_quantity||""));setSupplierIncoterms(String(sp.incoterms_code||""));setSupplierIncotermsLocation(String(sp.incoterms_location||""));setSupplierCertifications(Array.isArray(sp.quality_certifications)?sp.quality_certifications.join(", "):"");setSupplierStatus(String(sp.supplier_status||"active"));setCustomerRegion(String(cp.market_region||""));setCustomerCreditLimit(cp.credit_limit_minor?String(Number(cp.credit_limit_minor)/100):"");setCustomerShipping(String(cp.preferred_shipping_method||""));setCustomerSince(String(cp.customer_since||""));setCustomerLeadSource(String(cp.lead_source||""));
   }
   async function openPartner(item:BusinessPartnerListItem) {
     setLoading(true);setError("");
@@ -203,8 +212,8 @@ export default function ContactsPage() {
   async function saveProfiles() {
     if(!detail)return;setLoading(true);setError("");
     try {
-      if(detail.item.roles.includes("customer"))await contactsApi.saveCustomerProfile(detail.item.id,{customerCategory,customerSegment,salesChannel,paymentTerms:customerTerms,incotermsCode:customerIncoterms,incotermsLocation:customerIncotermsLocation});
-      if(detail.item.roles.includes("supplier"))await contactsApi.saveSupplierProfile(detail.item.id,{supplierCategory,supplierReference,paymentTerms:supplierTerms,leadTimeDays:supplierLeadTime?Number(supplierLeadTime):null,minimumOrderQuantity:supplierMoq});
+      if(detail.item.roles.includes("customer"))await contactsApi.saveCustomerProfile(detail.item.id,{customerCategory,customerSegment,marketRegion:customerRegion,salesChannel,paymentTerms:customerTerms,creditLimitMinor:customerCreditLimit?Math.round(Number(customerCreditLimit)*100):null,incotermsCode:customerIncoterms,incotermsLocation:customerIncotermsLocation,preferredShippingMethod:customerShipping,customerSince,leadSource:customerLeadSource});
+      if(detail.item.roles.includes("supplier"))await contactsApi.saveSupplierProfile(detail.item.id,{supplierCategory,supplierReference,paymentTerms:supplierTerms,incotermsCode:supplierIncoterms,incotermsLocation:supplierIncotermsLocation,leadTimeDays:supplierLeadTime?Number(supplierLeadTime):null,minimumOrderQuantity:supplierMoq,qualityCertifications:supplierCertifications.split(",").map(v=>v.trim()).filter(Boolean),status:supplierStatus});
       await refreshDetail();
     } catch(e) {setError(e instanceof Error?e.message:"Unable to save business profiles.");}
     finally {setLoading(false);}
@@ -349,13 +358,15 @@ export default function ContactsPage() {
       {detailTab==="business"?<VStack gap={3}>
         <Heading level={2}>业务关系</Heading>
         {p.roles.includes("customer")?<VStack gap={2}><Heading level={3}>客户资料</Heading>
-          <HStack gap={2}><TextInput label="客户类别" value={customerCategory} onChange={setCustomerCategory}/><TextInput label="客户细分" value={customerSegment} onChange={setCustomerSegment}/></HStack>
-          <HStack gap={2}><Selector label="销售渠道" options={[{value:"direct",label:"Direct"},{value:"distributor",label:"Distributor"},{value:"online",label:"Online"},{value:"other",label:"Other"}]} value={salesChannel} onChange={v=>setSalesChannel(v||"direct")}/><TextInput label="付款条件" value={customerTerms} onChange={setCustomerTerms}/></HStack>
-          <HStack gap={2}><TextInput label="贸易术语" value={customerIncoterms} onChange={setCustomerIncoterms}/><TextInput label="贸易术语地点" value={customerIncotermsLocation} onChange={setCustomerIncotermsLocation}/></HStack>
+          <HStack gap={2}><TextInput label="客户类别" value={customerCategory} onChange={setCustomerCategory}/><TextInput label="客户细分" value={customerSegment} onChange={setCustomerSegment}/><TextInput label="市场区域" value={customerRegion} onChange={setCustomerRegion}/></HStack>
+          <HStack gap={2}><Selector label="销售渠道" options={[{value:"direct",label:"直销"},{value:"distributor",label:"经销商"},{value:"online",label:"线上"},{value:"other",label:"其他"}]} value={salesChannel} onChange={v=>setSalesChannel(v||"direct")}/><TextInput label="付款条件" value={customerTerms} onChange={setCustomerTerms}/><TextInput label="信用额度" value={customerCreditLimit} onChange={setCustomerCreditLimit}/></HStack>
+          <HStack gap={2}><TextInput label="贸易术语" value={customerIncoterms} onChange={setCustomerIncoterms}/><TextInput label="贸易术语地点" value={customerIncotermsLocation} onChange={setCustomerIncotermsLocation}/><TextInput label="首选运输方式" value={customerShipping} onChange={setCustomerShipping}/></HStack>
+          <HStack gap={2}><TextInput label="客户建立日期" value={customerSince} onChange={setCustomerSince} placeholder="YYYY-MM-DD"/><TextInput label="线索来源" value={customerLeadSource} onChange={setCustomerLeadSource}/></HStack>
         </VStack>:null}
         {p.roles.includes("supplier")?<VStack gap={2}><Heading level={3}>供应商资料</Heading>
-          <HStack gap={2}><TextInput label="供应商类别" value={supplierCategory} onChange={setSupplierCategory}/><TextInput label="供应商参考编号" value={supplierReference} onChange={setSupplierReference}/></HStack>
+          <HStack gap={2}><TextInput label="供应商类别" value={supplierCategory} onChange={setSupplierCategory}/><TextInput label="供应商参考编号" value={supplierReference} onChange={setSupplierReference}/><Selector label="供应商状态" options={[{value:"active",label:"启用"},{value:"inactive",label:"停用"},{value:"blocked",label:"冻结"}]} value={supplierStatus} onChange={setSupplierStatus}/></HStack>
           <HStack gap={2}><TextInput label="付款条件" value={supplierTerms} onChange={setSupplierTerms}/><TextInput label="交货周期（天）" value={supplierLeadTime} onChange={setSupplierLeadTime}/><TextInput label="最小起订量" value={supplierMoq} onChange={setSupplierMoq}/></HStack>
+          <HStack gap={2}><TextInput label="贸易术语" value={supplierIncoterms} onChange={setSupplierIncoterms}/><TextInput label="贸易术语地点" value={supplierIncotermsLocation} onChange={setSupplierIncotermsLocation}/><TextInput label="质量认证（逗号分隔）" value={supplierCertifications} onChange={setSupplierCertifications}/></HStack>
         </VStack>:null}
         <Button label={loading?"Saving…":"Save business profiles"} onClick={()=>void saveProfiles()} isDisabled={loading}/>
         <Text>Role-specific transaction terms are maintained by Sales and Purchasing. Contacts stores default master data only.</Text>
