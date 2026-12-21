@@ -383,10 +383,10 @@ export default function ContactsPage() {
       <Selector label="Status" options={statusOptions} value={status} onChange={v=>setStatus(v||"")}/>
     </HStack>
     <HStack align="center" justify="between"><Heading level={2}>Business partners</Heading><Text>{loading?"Loading…":`${items.length} records`}</Text></HStack>
-    <Table data={items} idKey="id" hasHover columns={[
+    <Table data={items as unknown as Array<Record<string, unknown>>} idKey="id" hasHover columns={[
       {key:"displayName",header:"Business partner",renderCell:item=><Button label={item.displayName} variant="secondary" onClick={()=>void openPartner(item)}/>},
-      {key:"partnerCode",header:"Partner code"},{key:"roles",header:"Roles",renderCell:item=>item.roles.join(", ")},
-      {key:"countryOfRegistration",header:"Country"},{key:"businessStatus",header:"Status",renderCell:item=><Badge label={item.businessStatus}/>},
+      {key:"partnerCode",header:"Partner code"},{key:"roles",header:"Roles",renderCell:row=>(row as unknown as BusinessPartnerListItem).roles.join(", ")},
+      {key:"countryOfRegistration",header:"Country"},{key:"businessStatus",header:"Status",renderCell:row=><Badge label={(row as unknown as BusinessPartnerListItem).businessStatus}/>},
       {key:"email",header:"Primary email"}
     ]}/>
     {!loading&&items.length===0?<VStack gap={2}><Text>No business partners found.</Text><Button label="Create your first business partner" onClick={()=>{resetForm();setView("create");}}/></VStack>:null}
