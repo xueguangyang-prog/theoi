@@ -129,7 +129,10 @@ async function updatePartner(db: D1Database,id:string,input:Record<string,unknow
   const timestamp=now();
   const statements=[db.prepare(`UPDATE business_partners SET partner_type=?,legal_name=?,trading_name=?,display_name=?,search_keywords=?,business_status=?,industry=?,website=?,country_of_registration=?,registration_number=?,duns_number=?,lei=?,default_currency=?,preferred_language=?,notes=?,updated_at=? WHERE id=?`).bind(input.partnerType,str(input.legalName),opt(input.tradingName),str(input.displayName)||str(input.tradingName)||str(input.legalName),opt(input.searchKeywords),input.businessStatus||"active",opt(input.industry),opt(input.website),opt(input.countryOfRegistration),opt(input.registrationNumber),opt(input.dunsNumber),opt(input.lei),str(input.defaultCurrency).toUpperCase()||"USD",str(input.preferredLanguage)||"en",opt(input.notes),timestamp,id),
     db.prepare("DELETE FROM partner_roles WHERE partner_id=?").bind(id),
-    ...(input.roles as Role[]).map(role=>db.prepare("INSERT INTO partner_roles(partner_id,role,created_at) VALUES(?,?,?)").bind(id,role,timestamp))];
+    ...(input.roles as Role[]).map(role=>db.prepare("INSERT INTO partner_roles(partner_id,role,created_at) VALUES(?,?,?)").bind(id,role,timestamp)),
+    db.prepare("DELETE FROM partner_communications WHERE partner_id=? AND channel IN ('email','phone')").bind(id),
+    ...(str(input.email)?[db.prepare("INSERT INTO partner_communications(id,partner_id,channel,value,is_primary,created_at) VALUES(?,?, 'email', ?,1,?)").bind(crypto.randomUUID(),id,str(input.email),timestamp)]:[]),
+    ...(str(input.phone)?[db.prepare("INSERT INTO partner_communications(id,partner_id,channel,value,is_primary,created_at) VALUES(?,?, 'phone', ?,1,?)").bind(crypto.randomUUID(),id,str(input.phone),timestamp)]:[])];
   await db.batch(statements); return json({id,updatedAt:timestamp});
 }
 async function addPerson(db:D1Database,partnerId:string,input:Record<string,unknown>) {
