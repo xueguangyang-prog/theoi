@@ -1,15 +1,7 @@
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { Icon } from "@astryxdesign/core/Icon";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { Heading, Text } from "@astryxdesign/core/Text";
-import {
-  SideNav,
-  SideNavCollapseButton,
-  SideNavHeading,
-  SideNavItem,
-  SideNavSection
-} from "@astryxdesign/core/SideNav";
-import { VStack } from "@astryxdesign/core/VStack";
+import { SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
+import ContactsPage from "../models/contacts/components/ContactsPage";
 
 export default function App() {
   const sideNav = (
@@ -19,7 +11,7 @@ export default function App() {
         <SideNavHeading
           heading="theoi"
           headerEndContent={
-            <SideNavCollapseButton>
+            <SideNavCollapseButton label="Collapse navigation">
               <Icon icon="menu" />
             </SideNavCollapseButton>
           }
@@ -48,32 +40,8 @@ export default function App() {
   );
 
   return (
-    <AppShell
-      height="fill"
-      sideNav={sideNav}
-    >
-      <Layout
-        content={
-          <LayoutContent>
-            <VStack gap="lg">
-              <VStack gap="xs">
-                <Heading level={1}>Contacts</Heading>
-                <Text type="body">
-                  Manage customers, suppliers, and business partner master data.
-                </Text>
-              </VStack>
-              <VStack gap="xs">
-                <Heading level={2}>Business partners</Heading>
-                <Text type="supporting">
-                  The Contacts workspace is being initialized. Partner records,
-                  search, role profiles, addresses, and financial details will be
-                  added in the next implementation step.
-                </Text>
-              </VStack>
-            </VStack>
-          </LayoutContent>
-        }
-      />
+    <AppShell height="fill" sideNav={sideNav}>
+      <ContactsPage />
     </AppShell>
   );
 }
