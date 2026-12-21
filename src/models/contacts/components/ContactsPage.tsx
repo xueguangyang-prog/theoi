@@ -118,7 +118,7 @@ export default function ContactsPage({onRegisterLogout}:{onRegisterLogout:(handl
   const [supplierCertifications,setSupplierCertifications]=useState("");
   const [supplierStatus,setSupplierStatus]=useState("active");
   const [docFile,setDocFile]=useState<File|null>(null);
-  const [pendingDelete,setPendingDelete]=useState<{type:"person"|"address"|"tax"|"bank"|"document";id:string}|null>(null);
+  const [pendingDelete,setPendingDelete]=useState<{type:"person"|"address"|"tax"|"bank"|"document";id:string}|null>(null);\n  const [orgScopeCode,setOrgScopeCode]=useState("");\n  const [orgFields,setOrgFields]=useState<Record<string,string>>({});
 
   async function checkSession() {
     try { const s=await contactsApi.session(); setAuthenticated(s.authenticated); }
@@ -211,6 +211,13 @@ export default function ContactsPage({onRegisterLogout}:{onRegisterLogout:(handl
     finally{setLoading(false);}
   }
 
+  async function saveOrgScope(scopeType:"company_code"|"sales_area"|"purchasing_org") {
+    if(!detail||!orgScopeCode.trim())return;
+    setLoading(true);setError("");
+    try { await contactsApi.saveOrgData(detail.item.id,{scopeType,scopeKey:orgScopeCode.trim().toUpperCase(),data:orgFields}); await refreshDetail(); }
+    catch(e){setError(e instanceof Error?e.message:"组织数据保存失败。");}
+    finally{setLoading(false);}
+  }
   async function saveProfiles() {
     if(!detail)return;setLoading(true);setError("");
     try {
@@ -375,10 +382,12 @@ export default function ContactsPage({onRegisterLogout}:{onRegisterLogout:(handl
       </VStack>:null}
       {detailTab==="company"||detailTab==="sales"||detailTab==="purchasing"?<VStack gap={3}>
         <Heading level={2}>{detailTab==="company"?"公司代码数据":detailTab==="sales"?"销售范围数据":"采购组织数据"}</Heading>
-        <Text>按 SAP BP 组织层级维护。每个组织单位独立保存，可为同一往来单位添加多个组织视图。</Text>
-        <Text>现有组织记录：{detail.orgData.filter(r=>String(r.scope_type)===(detailTab==="company"?"company_code":detailTab==="sales"?"sales_area":"purchasing_org")).length} 条</Text>
-        <Table data={detail.orgData.filter(r=>String(r.scope_type)===(detailTab==="company"?"company_code":detailTab==="sales"?"sales_area":"purchasing_org"))} idKey="id" columns={[{key:"scope_key",header:"组织单位代码"},{key:"data",header:"已维护字段",renderCell:r=>Object.keys((r.data as Record<string,unknown>)||{}).join("、")||"—"},{key:"updated_at",header:"最后更新"}]}/>
-        <Text>组织层级数据模型与 API 已建立。下一步将把各组织层级的字段拆成对应的结构化表单和标准下拉选项，避免使用自由格式录入。</Text>
+        <Text>同一业务伙伴可维护多个组织单位视图。请先填写组织单位编码，再维护对应控制字段。</Text>
+        <TextInput label={detailTab==="company"?"公司代码":detailTab==="sales"?"销售范围编码（销售组织/分销渠道/产品组）":"采购组织编码"} value={orgScopeCode} onChange={setOrgScopeCode}/>
+        {((detailTab==="company"?[{key:"reconciliationAccount",label:"统驭科目"},{key:"paymentTerms",label:"付款条件"},{key:"paymentMethods",label:"付款方式"},{key:"dunningProcedure",label:"催款程序"},{key:"accountingClerk",label:"会计员"},{key:"withholdingTaxType",label:"预扣税类型"}]:detailTab==="sales"?[{key:"salesOrganization",label:"销售组织"},{key:"distributionChannel",label:"分销渠道"},{key:"division",label:"产品组"},{key:"salesDistrict",label:"销售区域"},{key:"currency",label:"销售币种"},{key:"priceGroup",label:"价格组"},{key:"shippingConditions",label:"装运条件"},{key:"deliveryPriority",label:"交货优先级"},{key:"deliveringPlant",label:"交货工厂"},{key:"salesOffice",label:"销售办公室"},{key:"salesGroup",label:"销售组"},{key:"orderBlock",label:"订单冻结原因"},{key:"deliveryBlock",label:"交货冻结原因"}]:[{key:"purchasingOrganization",label:"采购组织"},{key:"purchasingGroup",label:"采购组"},{key:"orderCurrency",label:"采购订单币种"},{key:"paymentTerms",label:"付款条件"},{key:"plannedDeliveryDays",label:"计划交货周期（天）"},{key:"minimumOrderValue",label:"最低订单金额"},{key:"grBasedInvoiceVerification",label:"基于收货的发票校验（true/false）"},{key:"partnerFunctions",label:"伙伴职能"}]).map(field=><TextInput key={field.key} label={field.label} value={orgFields[field.key]||""} onChange={v=>setOrgFields(old=>({...old,[field.key]:v}))}/>))}
+        <Button label="保存组织数据" onClick={()=>void saveOrgScope(detailTab==="company"?"company_code":detailTab==="sales"?"sales_area":"purchasing_org")} isDisabled={!orgScopeCode.trim()||loading}/>
+        <Heading level={3}>已维护组织视图</Heading>
+        <Table data={detail.orgData.filter(r=>String(r.scope_type)===(detailTab==="company"?"company_code":detailTab==="sales"?"sales_area":"purchasing_org"))} idKey="id" columns={[{key:"scope_key",header:"组织单位编码"},{key:"data",header:"已维护字段",renderCell:r=>Object.keys((r.data as Record<string,unknown>)||{}).join("、")||"—"},{key:"updated_at",header:"最后更新"}]}/>
       </VStack>:null}
       {detailTab==="financial"?<VStack gap={3}>
         <Heading level={2}>财务信息</Heading>
