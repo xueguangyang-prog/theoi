@@ -145,3 +145,7 @@ export interface SupplierProfile {
   qualityCertifications?: string[];
   status: PartnerStatus;
 }
+
+export type PartnerOrgScope = "company_code" | "sales_area" | "purchasing_org";
+export interface PartnerOrgData { id:string; partnerId:string; scopeType:PartnerOrgScope; scopeKey:string; data:Record<string,unknown>; }
+export interface PartnerRelationship { id:string; partnerId:string; relatedPartnerId:string; relationshipType:"sold_to"|"ship_to"|"bill_to"|"payer"|"contact_person"|"parent"|"subsidiary"|"other"; validFrom?:string; validTo?:string; notes?:string; }
