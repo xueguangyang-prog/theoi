@@ -127,7 +127,7 @@ async function getPartner(db: D1Database, id: string) {
     (SELECT value FROM partner_communications c WHERE c.partner_id=bp.id AND c.channel IN ('phone','mobile') ORDER BY is_primary DESC LIMIT 1) phone
     FROM business_partners bp WHERE bp.id=?`).bind(id).first<Record<string,unknown>>();
   if (!row) return json({error:"Business partner not found."},404);
-  const [communications,people,addresses,taxIds,customer,supplier,bankAccounts,documents] = await Promise.all([
+  const [communications,people,addresses,taxIds,customer,supplier,bankAccounts,documents,orgData,relationships] = await Promise.all([
     db.prepare("SELECT * FROM partner_communications WHERE partner_id=? ORDER BY is_primary DESC, channel").bind(id).all(),
     db.prepare("SELECT p.*,(SELECT value FROM partner_communications c WHERE c.person_id=p.id AND c.channel='email' ORDER BY c.is_primary DESC LIMIT 1) email,(SELECT value FROM partner_communications c WHERE c.person_id=p.id AND c.channel IN ('phone','mobile') ORDER BY c.is_primary DESC LIMIT 1) phone FROM partner_people p WHERE p.partner_id=? ORDER BY p.is_primary DESC,p.last_name").bind(id).all(),
     db.prepare("SELECT a.*,GROUP_CONCAT(p.purpose, ',') purposes FROM partner_addresses a LEFT JOIN partner_address_purposes p ON p.address_id=a.id WHERE a.partner_id=? GROUP BY a.id ORDER BY a.created_at DESC").bind(id).all(),
@@ -135,9 +135,9 @@ async function getPartner(db: D1Database, id: string) {
     db.prepare("SELECT * FROM customer_profiles WHERE partner_id=?").bind(id).first(),
     db.prepare("SELECT * FROM supplier_profiles WHERE partner_id=?").bind(id).first(),
     db.prepare("SELECT id,bank_name,bank_country,account_holder,account_number_last4,iban_last4,swift_bic,bank_address,currency_code,is_default FROM partner_bank_accounts WHERE partner_id=? ORDER BY is_default DESC").bind(id).all(),
-    db.prepare("SELECT id,file_name,content_type,file_size,category,description,uploaded_at FROM partner_documents WHERE partner_id=? ORDER BY uploaded_at DESC").bind(id).all()
+    db.prepare("SELECT id,file_name,content_type,file_size,category,description,uploaded_at FROM partner_documents WHERE partner_id=? ORDER BY uploaded_at DESC").bind(id).all(),\n    db.prepare("SELECT id,scope_type,scope_key,data_json,created_at,updated_at FROM partner_org_data WHERE partner_id=? ORDER BY scope_type,scope_key").bind(id).all(),\n    db.prepare("SELECT r.*,bp.display_name AS related_name,bp.partner_code AS related_code FROM partner_relationships r JOIN business_partners bp ON bp.id=r.related_partner_id WHERE r.partner_id=? ORDER BY r.relationship_type,bp.display_name").bind(id).all()
   ]);
-  return json({item:partnerRow(row),communications:communications.results??[],people:people.results??[],addresses:addresses.results??[],taxIds:taxIds.results??[],customerProfile:customer??null,supplierProfile:supplier??null,bankAccounts:bankAccounts.results??[],documents:documents.results??[]});
+  return json({item:partnerRow(row),communications:communications.results??[],people:people.results??[],addresses:addresses.results??[],taxIds:taxIds.results??[],customerProfile:customer??null,supplierProfile:supplier??null,bankAccounts:bankAccounts.results??[],documents:documents.results??[],orgData:(orgData.results??[]).map((r)=>({...r,data:JSON.parse(String((r as Record<string,unknown>).data_json||"{}"))})),relationships:relationships.results??[]});
 }
 async function updatePartner(db: D1Database,id:string,input:Record<string,unknown>) {
   const error=validatePartner({...input,roles:Array.isArray(input.roles)?input.roles:["other"]}); if(error)return json({error},400);
@@ -151,7 +151,28 @@ async function updatePartner(db: D1Database,id:string,input:Record<string,unknow
     ...(str(input.phone)?[db.prepare("INSERT INTO partner_communications(id,partner_id,channel,value,is_primary,created_at) VALUES(?,?, 'phone', ?,1,?)").bind(crypto.randomUUID(),id,str(input.phone),timestamp)]:[])];
   await db.batch(statements); return json({id,updatedAt:timestamp});
 }
-async function addPerson(db:D1Database,partnerId:string,input:Record<string,unknown>) {
+async function saveOrgData(db:D1Database,partnerId:string,input:Record<string,unknown>) {
+  const scopeType=str(input.scopeType),scopeKey=str(input.scopeKey),data=input.data;
+  if(!["company_code","sales_area","purchasing_org"].includes(scopeType))return json({error:"Invalid organizational scope."},400);
+  if(!scopeKey||scopeKey.length>40)return json({error:"Organizational unit code is required (maximum 40 characters)."},400);
+  if(!isObj(data))return json({error:"Organizational data must be an object."},400);
+  const exists=await db.prepare("SELECT id FROM business_partners WHERE id=?").bind(partnerId).first();
+  if(!exists)return json({error:"Business partner not found."},404);
+  const timestamp=now();
+  await db.prepare("INSERT INTO partner_org_data(id,partner_id,scope_type,scope_key,data_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(partner_id,scope_type,scope_key) DO UPDATE SET data_json=excluded.data_json,updated_at=excluded.updated_at").bind(crypto.randomUUID(),partnerId,scopeType,scopeKey,JSON.stringify(data),timestamp,timestamp).run();
+  return json({saved:true});
+}
+async function addRelationship(db:D1Database,partnerId:string,input:Record<string,unknown>) {
+  const related=str(input.relatedPartnerId),type=str(input.relationshipType);
+  if(!related||related===partnerId)return json({error:"Choose a different related business partner."},400);
+  if(!["sold_to","ship_to","bill_to","payer","contact_person","parent","subsidiary","other"].includes(type))return json({error:"Invalid relationship type."},400);
+  const [a,b]=await Promise.all([db.prepare("SELECT id FROM business_partners WHERE id=?").bind(partnerId).first(),db.prepare("SELECT id FROM business_partners WHERE id=?").bind(related).first()]);
+  if(!a||!b)return json({error:"Business partner not found."},404);
+  const id=crypto.randomUUID(),t=now();
+  await db.prepare("INSERT INTO partner_relationships(id,partner_id,related_partner_id,relationship_type,valid_from,valid_to,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,partnerId,related,type,opt(input.validFrom),opt(input.validTo),opt(input.notes),t,t).run();
+  return json({id},201);
+}
+\nasync function addPerson(db:D1Database,partnerId:string,input:Record<string,unknown>) {
   if(!str(input.firstName)||!str(input.lastName))return json({error:"First name and last name are required."},400);
   const id=crypto.randomUUID(),t=now();
   await db.batch([
@@ -229,7 +250,7 @@ async function updatePerson(db:D1Database,id:string,input:Record<string,unknown>
   await db.batch(statements);
   return json({updated:true});
 }
-async function deleteOwnedRecord(db:D1Database,table:"partner_people"|"partner_addresses"|"partner_tax_ids"|"partner_bank_accounts",id:string) {
+async function deleteOwnedRecord(db:D1Database,table:"partner_people"|"partner_addresses"|"partner_tax_ids"|"partner_bank_accounts"|"partner_relationships",id:string) {
   await db.prepare(`DELETE FROM ${table} WHERE id=?`).bind(id).run();
   return json({deleted:true});
 }
