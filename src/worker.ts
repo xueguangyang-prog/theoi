@@ -8,7 +8,7 @@ interface D1Database {
   prepare(query: string): D1Statement;
   batch(statements: D1Statement[]): Promise<unknown[]>;
 }
-export interface Env { DB: D1Database; APP_PASSWORD: string; SESSION_SECRET: string }
+export interface Env { DB: D1Database; APP_PASSWORD: string; SESSION_SECRET: string; BANK_ENCRYPTION_KEY: string }
 
 type Role = "customer" | "supplier" | "agent" | "distributor" | "other";
 const roles: Role[] = ["customer", "supplier", "agent", "distributor", "other"];
@@ -37,7 +37,7 @@ async function sessionCookie(secret: string) {
   const payload = b64url(new TextEncoder().encode(JSON.stringify({ exp: Date.now() + 7 * 86400000 })));
   return payload + "." + b64url(await hmac(secret, payload));
 }
-function secureEqual(left: string, right: string) {\n  const a=new TextEncoder().encode(left), b=new TextEncoder().encode(right);\n  if(a.length!==b.length)return false;\n  let diff=0; for(let i=0;i<a.length;i++)diff|=a[i]^b[i]; return diff===0;\n}\nasync function isAuthenticated(request: Request, secret: string) {
+function secureEqual(left: string, right: string) {\n  const a=new TextEncoder().encode(left), b=new TextEncoder().encode(right);\n  if(a.length!==b.length)return false;\n  let diff=0; for(let i=0;i<a.length;i++)diff|=a[i]^b[i]; return diff===0;\n}\nasync function encryptBankValue(value:string,keyText:string) {\n  const raw=fromB64url(keyText);\n  if(raw.length!==32)throw new Error("BANK_ENCRYPTION_KEY must be a base64url-encoded 32-byte key.");\n  const key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt"]);\n  const iv=crypto.getRandomValues(new Uint8Array(12));\n  const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(value));\n  return b64url(iv)+"."+b64url(new Uint8Array(encrypted));\n}\nasync function isAuthenticated(request: Request, secret: string) {
   const cookie = request.headers.get("Cookie") || "";
   const match = cookie.match(/(?:^|;\s*)theoi_session=([^;]+)/);
   if (!match) return false;
@@ -113,7 +113,7 @@ async function getPartner(db: D1Database, id: string) {
     (SELECT value FROM partner_communications c WHERE c.partner_id=bp.id AND c.channel IN ('phone','mobile') ORDER BY is_primary DESC LIMIT 1) phone
     FROM business_partners bp WHERE bp.id=?`).bind(id).first<Record<string,unknown>>();
   if (!row) return json({error:"Business partner not found."},404);
-  const [communications,people,addresses,taxIds,customer,supplier] = await Promise.all([
+  const [communications,people,addresses,taxIds,customer,supplier,bankAccounts,documents] = await Promise.all([
     db.prepare("SELECT * FROM partner_communications WHERE partner_id=? ORDER BY is_primary DESC, channel").bind(id).all(),
     db.prepare("SELECT * FROM partner_people WHERE partner_id=? ORDER BY is_primary DESC,last_name").bind(id).all(),
     db.prepare("SELECT a.*,GROUP_CONCAT(p.purpose, ',') purposes FROM partner_addresses a LEFT JOIN partner_address_purposes p ON p.address_id=a.id WHERE a.partner_id=? GROUP BY a.id ORDER BY a.created_at DESC").bind(id).all(),
@@ -121,7 +121,7 @@ async function getPartner(db: D1Database, id: string) {
     db.prepare("SELECT * FROM customer_profiles WHERE partner_id=?").bind(id).first(),
     db.prepare("SELECT * FROM supplier_profiles WHERE partner_id=?").bind(id).first()
   ]);
-  return json({item:partnerRow(row),communications:communications.results??[],people:people.results??[],addresses:addresses.results??[],taxIds:taxIds.results??[],customerProfile:customer??null,supplierProfile:supplier??null});
+  return json({item:partnerRow(row),communications:communications.results??[],people:people.results??[],addresses:addresses.results??[],taxIds:taxIds.results??[],customerProfile:customer??null,supplierProfile:supplier??null,bankAccounts:bankAccounts.results??[],documents:documents.results??[]});
 }
 async function updatePartner(db: D1Database,id:string,input:Record<string,unknown>) {
   const error=validatePartner({...input,roles:Array.isArray(input.roles)?input.roles:["other"]}); if(error)return json({error},400);
@@ -146,6 +146,17 @@ async function addAddress(db:D1Database,partnerId:string,input:Record<string,unk
   const id=crypto.randomUUID(),t=now();
   await db.prepare("INSERT INTO partner_addresses(id,partner_id,address_name,country_code,state_province,city,district,street_address,address_line_2,postal_code,contact_person,phone,is_default_billing,is_default_shipping,valid_from,valid_to,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,partnerId,opt(input.addressName),str(input.countryCode).toUpperCase(),opt(input.stateProvince),opt(input.city),opt(input.district),str(input.streetAddress),opt(input.addressLine2),opt(input.postalCode),opt(input.contactPerson),opt(input.phone),input.isDefaultBilling?1:0,input.isDefaultShipping?1:0,opt(input.validFrom),opt(input.validTo),t,t).run();
   for(const purpose of Array.isArray(input.purposes)?input.purposes:[]) await db.prepare("INSERT OR IGNORE INTO partner_address_purposes(address_id,purpose) VALUES(?,?)").bind(id,str(purpose)).run();
+  return json({id},201);
+}
+async function addBankAccount(db:D1Database,partnerId:string,input:Record<string,unknown>,env:Env) {
+  const accountNumber=str(input.accountNumber), iban=str(input.iban);
+  if(!str(input.bankName)||!str(input.bankCountry)||!str(input.accountHolder)||!str(input.currencyCode))return json({error:"Bank name, country, account holder, and currency are required."},400);
+  if(!accountNumber&&!iban)return json({error:"Enter an account number or IBAN."},400);
+  if(!env.BANK_ENCRYPTION_KEY)return json({error:"Bank encryption is not configured."},503);
+  const id=crypto.randomUUID(),t=now();
+  const accountEncrypted=accountNumber?await encryptBankValue(accountNumber,env.BANK_ENCRYPTION_KEY):null;
+  const ibanEncrypted=iban?await encryptBankValue(iban,env.BANK_ENCRYPTION_KEY):null;
+  await db.prepare("INSERT INTO partner_bank_accounts(id,partner_id,bank_name,bank_country,account_holder,account_number_encrypted,iban_encrypted,account_number_last4,iban_last4,swift_bic,bank_address,currency_code,is_default,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,partnerId,str(input.bankName),str(input.bankCountry),str(input.accountHolder),accountEncrypted,ibanEncrypted,accountNumber?accountNumber.slice(-4):null,iban?iban.slice(-4):null,opt(input.swiftBic),opt(input.bankAddress),str(input.currencyCode).toUpperCase(),input.isDefault?1:0,t,t).run();
   return json({id},201);
 }
 async function addTaxId(db:D1Database,partnerId:string,input:Record<string,unknown>) {
@@ -179,7 +190,7 @@ export default {
       const addresses=path.match(/^\/api\/contacts\/([\w-]+)\/addresses$/);
       if(addresses&&request.method==="POST")return await addAddress(env.DB,addresses[1],await request.json() as Record<string,unknown>);
       const tax=path.match(/^\/api\/contacts\/([\w-]+)\/tax-ids$/);
-      if(tax&&request.method==="POST")return await addTaxId(env.DB,tax[1],await request.json() as Record<string,unknown>);
+      if(tax&&request.method==="POST")return await addTaxId(env.DB,tax[1],await request.json() as Record<string,unknown>);\n      const bank=path.match(/^\\/api\\/contacts\\/([\\w-]+)\\/bank-accounts$/);\n      if(bank&&request.method==="POST")return await addBankAccount(env.DB,bank[1],await request.json() as Record<string,unknown>,env);
       return json({error:"Not found."},404);
     }catch(error){return json({error:"Contacts request failed.",detail:error instanceof Error?error.message:"Unknown error"},500);}
   }
