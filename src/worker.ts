@@ -2,224 +2,185 @@ interface D1Statement {
   bind(...values: unknown[]): D1Statement;
   all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
   first<T = Record<string, unknown>>(): Promise<T | null>;
+  run(): Promise<unknown>;
 }
-
 interface D1Database {
   prepare(query: string): D1Statement;
   batch(statements: D1Statement[]): Promise<unknown[]>;
 }
+export interface Env { DB: D1Database; APP_PASSWORD: string; SESSION_SECRET: string }
 
-export interface Env {
-  DB?: D1Database;
+type Role = "customer" | "supplier" | "agent" | "distributor" | "other";
+const roles: Role[] = ["customer", "supplier", "agent", "distributor", "other"];
+const json = (data: unknown, status = 200, headers: HeadersInit = {}) =>
+  Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
+const str = (v: unknown) => typeof v === "string" ? v.trim() : "";
+const opt = (v: unknown) => str(v) || null;
+const now = () => new Date().toISOString();
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+function b64url(bytes: Uint8Array) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
-
-type PartnerType = "company" | "individual";
-type PartnerStatus = "active" | "inactive" | "blocked";
-type PartnerRole = "customer" | "supplier" | "agent" | "distributor" | "other";
-
-interface PartnerInput {
-  partnerType: PartnerType;
-  legalName: string;
-  tradingName?: string;
-  displayName?: string;
-  businessStatus?: PartnerStatus;
-  roles: PartnerRole[];
-  industry?: string;
-  website?: string;
-  countryOfRegistration?: string;
-  registrationNumber?: string;
-  defaultCurrency?: string;
-  preferredLanguage?: string;
-  email?: string;
-  phone?: string;
+function fromB64url(value: string) {
+  const base = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(base + "=".repeat((4 - base.length % 4) % 4));
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
-
-const json = (data: unknown, status = 200) =>
-  Response.json(data, {
-    status,
-    headers: { "Cache-Control": "no-store" }
-  });
-
-const text = (value: unknown): string =>
-  typeof value === "string" ? value.trim() : "";
-
-function validatePartner(input: PartnerInput): string | null {
-  if (!["company", "individual"].includes(input.partnerType)) {
-    return "Partner type must be company or individual.";
-  }
-  if (!text(input.legalName)) return "Legal name is required.";
-  if (!Array.isArray(input.roles) || input.roles.length === 0) {
-    return "At least one business role is required.";
-  }
-  const allowed = ["customer", "supplier", "agent", "distributor", "other"];
-  if (input.roles.some((role) => !allowed.includes(role))) {
-    return "One or more business roles are invalid.";
-  }
-  if (input.website && !/^https?:\/\//i.test(input.website)) {
-    return "Website must start with http:// or https://.";
-  }
-  return null;
+async function hmac(secret: string, value: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value)));
 }
-
-function mapPartner(row: Record<string, unknown>) {
+async function sessionCookie(secret: string) {
+  const payload = b64url(new TextEncoder().encode(JSON.stringify({ exp: Date.now() + 7 * 86400000 })));
+  return payload + "." + b64url(await hmac(secret, payload));
+}
+async function isAuthenticated(request: Request, secret: string) {
+  const cookie = request.headers.get("Cookie") || "";
+  const match = cookie.match(/(?:^|;\s*)theoi_session=([^;]+)/);
+  if (!match) return false;
+  const [payload, signature] = match[1].split(".");
+  if (!payload || !signature) return false;
+  const expected = b64url(await hmac(secret, payload));
+  if (signature.length !== expected.length) return false;
+  const a = new TextEncoder().encode(signature), b = new TextEncoder().encode(expected);
+  let diff = 0; for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  if (diff !== 0) return false;
+  try { return JSON.parse(new TextDecoder().decode(fromB64url(payload))).exp > Date.now(); } catch { return false; }
+}
+function partnerRow(row: Record<string, unknown>) {
   return {
-    id: row.id,
-    partnerCode: row.partner_code,
-    partnerType: row.partner_type,
-    legalName: row.legal_name,
-    tradingName: row.trading_name,
-    displayName: row.display_name,
-    businessStatus: row.business_status,
-    industry: row.industry,
-    website: row.website,
-    countryOfRegistration: row.country_of_registration,
-    registrationNumber: row.registration_number,
-    defaultCurrency: row.default_currency,
-    preferredLanguage: row.preferred_language,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    roles: row.roles ? String(row.roles).split(",") : [],
-    email: row.email ?? null,
-    phone: row.phone ?? null
+    id: row.id, partnerCode: row.partner_code, partnerType: row.partner_type,
+    legalName: row.legal_name, tradingName: row.trading_name, displayName: row.display_name,
+    searchKeywords: row.search_keywords, businessStatus: row.business_status,
+    industry: row.industry, website: row.website, countryOfRegistration: row.country_of_registration,
+    registrationNumber: row.registration_number, dunsNumber: row.duns_number, lei: row.lei,
+    defaultCurrency: row.default_currency, preferredLanguage: row.preferred_language,
+    notes: row.notes, createdAt: row.created_at, updatedAt: row.updated_at,
+    roles: row.roles ? String(row.roles).split(",") : [], email: row.email ?? null, phone: row.phone ?? null
   };
 }
-
+function validatePartner(input: Record<string, unknown>) {
+  if (!["company", "individual"].includes(str(input.partnerType))) return "Partner type must be company or individual.";
+  if (!str(input.legalName)) return "Legal name is required.";
+  if (!Array.isArray(input.roles) || input.roles.length === 0 || input.roles.some(r => !roles.includes(r as Role))) return "Select at least one valid business role.";
+  if (input.website && !/^https?:\/\//i.test(str(input.website))) return "Website must start with http:// or https://.";
+  if (input.defaultCurrency && !/^[A-Z]{3}$/.test(str(input.defaultCurrency).toUpperCase())) return "Currency must be a three-letter ISO code.";
+  return null;
+}
+async function nextPartnerCode(db: D1Database) {
+  const row = await db.prepare("SELECT COALESCE(MAX(CAST(SUBSTR(partner_code, 4) AS INTEGER)),0)+1 AS n FROM business_partners").first<{n:number}>();
+  return "BP-" + String(row?.n ?? 1).padStart(6, "0");
+}
 async function listPartners(db: D1Database, url: URL) {
-  const query = text(url.searchParams.get("q"));
-  const role = text(url.searchParams.get("role"));
-  const status = text(url.searchParams.get("status"));
-  const clauses: string[] = [];
-  const values: string[] = [];
-
-  if (query) {
-    clauses.push("(bp.partner_code LIKE ? OR bp.display_name LIKE ? OR bp.legal_name LIKE ? OR bp.trading_name LIKE ?)");
-    const pattern = `%${query}%`;
-    values.push(pattern, pattern, pattern, pattern);
-  }
-  if (status) {
-    clauses.push("bp.business_status = ?");
-    values.push(status);
-  }
-  if (role) {
-    clauses.push("EXISTS (SELECT 1 FROM partner_roles pr WHERE pr.partner_id = bp.id AND pr.role = ?)");
-    values.push(role);
-  }
-
-  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
-  const rows = await db.prepare(`
-    SELECT bp.*,
-      (SELECT GROUP_CONCAT(role, ',') FROM partner_roles WHERE partner_id = bp.id) AS roles,
-      (SELECT value FROM partner_communications pc WHERE pc.partner_id = bp.id AND pc.channel = 'email' ORDER BY is_primary DESC LIMIT 1) AS email,
-      (SELECT value FROM partner_communications pc WHERE pc.partner_id = bp.id AND pc.channel IN ('phone','mobile') ORDER BY is_primary DESC LIMIT 1) AS phone
-    FROM business_partners bp
-    ${where}
-    ORDER BY bp.updated_at DESC
-    LIMIT 250
-  `).bind(...values).all();
-
-  return json({ items: (rows.results ?? []).map((row) => mapPartner(row as Record<string, unknown>)) });
-}
-
-async function createPartner(db: D1Database, input: PartnerInput) {
-  const error = validatePartner(input);
-  if (error) return json({ error }, 400);
-
-  const id = crypto.randomUUID();
-  const now = new Date().toISOString();
-  const sequence = await db.prepare(
-    "SELECT COALESCE(MAX(CAST(SUBSTR(partner_code, 4) AS INTEGER)), 0) + 1 AS next_code FROM business_partners"
-  ).first<{ next_code: number }>();
-  const partnerCode = `BP-${String(sequence?.next_code ?? 1).padStart(6, "0")}`;
-  const displayName = text(input.displayName) || text(input.tradingName) || text(input.legalName);
-
-  const statements = [
-    db.prepare(`
-      INSERT INTO business_partners (
-        id, partner_code, partner_type, legal_name, trading_name, display_name,
-        business_status, industry, website, country_of_registration,
-        registration_number, default_currency, preferred_language, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(
-      id, partnerCode, input.partnerType, text(input.legalName), text(input.tradingName) || null,
-      displayName, input.businessStatus ?? "active", text(input.industry) || null,
-      text(input.website) || null, text(input.countryOfRegistration) || null,
-      text(input.registrationNumber) || null, input.defaultCurrency ?? "USD",
-      input.preferredLanguage ?? "en", now, now
-    ),
-    ...[...new Set(input.roles)].map((role) =>
-      db.prepare("INSERT INTO partner_roles (partner_id, role, created_at) VALUES (?, ?, ?)")
-        .bind(id, role, now)
-    )
-  ];
-
-  if (text(input.email)) {
-    statements.push(db.prepare(
-      "INSERT INTO partner_communications (id, partner_id, channel, value, is_primary, created_at) VALUES (?, ?, 'email', ?, 1, ?)"
-    ).bind(crypto.randomUUID(), id, text(input.email), now));
-  }
-  if (text(input.phone)) {
-    statements.push(db.prepare(
-      "INSERT INTO partner_communications (id, partner_id, channel, value, is_primary, created_at) VALUES (?, ?, 'phone', ?, 1, ?)"
-    ).bind(crypto.randomUUID(), id, text(input.phone), now));
-  }
-
-  await db.batch(statements);
-  return json({ id, partnerCode }, 201);
-}
-
-async function getPartner(db: D1Database, id: string) {
-  const row = await db.prepare(`
-    SELECT bp.*,
-      (SELECT GROUP_CONCAT(role, ',') FROM partner_roles WHERE partner_id = bp.id) AS roles,
-      (SELECT value FROM partner_communications pc WHERE pc.partner_id = bp.id AND pc.channel = 'email' ORDER BY is_primary DESC LIMIT 1) AS email,
-      (SELECT value FROM partner_communications pc WHERE pc.partner_id = bp.id AND pc.channel IN ('phone','mobile') ORDER BY is_primary DESC LIMIT 1) AS phone
-    FROM business_partners bp WHERE bp.id = ?
-  `).bind(id).first<Record<string, unknown>>();
-
-  if (!row) return json({ error: "Business partner not found." }, 404);
-  const [people, addresses, taxIds] = await Promise.all([
-    db.prepare("SELECT * FROM partner_people WHERE partner_id = ? ORDER BY is_primary DESC, last_name").bind(id).all(),
-    db.prepare("SELECT a.*, GROUP_CONCAT(purpose, ',') AS purposes FROM partner_addresses a LEFT JOIN partner_address_purposes p ON p.address_id = a.id WHERE a.partner_id = ? GROUP BY a.id ORDER BY a.created_at DESC").bind(id).all(),
-    db.prepare("SELECT * FROM partner_tax_ids WHERE partner_id = ? ORDER BY is_primary DESC").bind(id).all()
+  const q = str(url.searchParams.get("q")), role = str(url.searchParams.get("role")), status = str(url.searchParams.get("status"));
+  const where: string[] = [], params: unknown[] = [];
+  if (q) { where.push("(bp.partner_code LIKE ? OR bp.display_name LIKE ? OR bp.legal_name LIKE ? OR bp.trading_name LIKE ? OR bp.registration_number LIKE ?)"); const p = "%" + q + "%"; params.push(p,p,p,p,p); }
+  if (role) { if (!roles.includes(role as Role)) return json({error:"Invalid role filter."},400); where.push("EXISTS(SELECT 1 FROM partner_roles r WHERE r.partner_id=bp.id AND r.role=?)"); params.push(role); }
+  if (status) { if (!["active","inactive","blocked"].includes(status)) return json({error:"Invalid status filter."},400); where.push("bp.business_status=?"); params.push(status); }
+  const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1), limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 50) || 50));
+  const filter = where.length ? "WHERE " + where.join(" AND ") : "";
+  const [count, rows] = await Promise.all([
+    db.prepare("SELECT COUNT(*) AS total FROM business_partners bp " + filter).bind(...params).first<{total:number}>(),
+    db.prepare(`SELECT bp.*,
+      (SELECT GROUP_CONCAT(role, ',') FROM partner_roles WHERE partner_id=bp.id) roles,
+      (SELECT value FROM partner_communications c WHERE c.partner_id=bp.id AND c.channel='email' ORDER BY is_primary DESC LIMIT 1) email,
+      (SELECT value FROM partner_communications c WHERE c.partner_id=bp.id AND c.channel IN ('phone','mobile') ORDER BY is_primary DESC LIMIT 1) phone
+      FROM business_partners bp ${filter} ORDER BY bp.updated_at DESC LIMIT ? OFFSET ?`).bind(...params,limit,(page-1)*limit).all()
   ]);
-
-  return json({
-    item: mapPartner(row),
-    people: people.results ?? [],
-    addresses: addresses.results ?? [],
-    taxIds: taxIds.results ?? []
-  });
+  return json({items:(rows.results ?? []).map(r=>partnerRow(r as Record<string,unknown>)),total:count?.total ?? 0,page,limit});
 }
-
+async function createPartner(db: D1Database, input: Record<string, unknown>) {
+  const error = validatePartner(input); if (error) return json({error},400);
+  const id = crypto.randomUUID(), timestamp = now(), code = await nextPartnerCode(db);
+  const legal = str(input.legalName), display = str(input.displayName) || str(input.tradingName) || legal;
+  const statements = [
+    db.prepare(`INSERT INTO business_partners(id,partner_code,partner_type,legal_name,trading_name,display_name,search_keywords,business_status,industry,website,country_of_registration,registration_number,duns_number,lei,default_currency,preferred_language,notes,created_at,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,code,input.partnerType,legal,opt(input.tradingName),display,opt(input.searchKeywords),input.businessStatus || "active",opt(input.industry),opt(input.website),opt(input.countryOfRegistration),opt(input.registrationNumber),opt(input.dunsNumber),opt(input.lei),str(input.defaultCurrency).toUpperCase() || "USD",str(input.preferredLanguage) || "en",opt(input.notes),timestamp,timestamp),
+    ...(input.roles as Role[]).map(role=>db.prepare("INSERT INTO partner_roles(partner_id,role,created_at) VALUES(?,?,?)").bind(id,role,timestamp))
+  ];
+  if (str(input.email)) statements.push(db.prepare("INSERT INTO partner_communications(id,partner_id,channel,value,is_primary,created_at) VALUES(?,?, 'email', ?,1,?)").bind(crypto.randomUUID(),id,str(input.email),timestamp));
+  if (str(input.phone)) statements.push(db.prepare("INSERT INTO partner_communications(id,partner_id,channel,value,is_primary,created_at) VALUES(?,?, 'phone', ?,1,?)").bind(crypto.randomUUID(),id,str(input.phone),timestamp));
+  await db.batch(statements);
+  return json({id,partnerCode:code},201);
+}
+async function getPartner(db: D1Database, id: string) {
+  const row = await db.prepare(`SELECT bp.*,
+    (SELECT GROUP_CONCAT(role, ',') FROM partner_roles WHERE partner_id=bp.id) roles,
+    (SELECT value FROM partner_communications c WHERE c.partner_id=bp.id AND c.channel='email' ORDER BY is_primary DESC LIMIT 1) email,
+    (SELECT value FROM partner_communications c WHERE c.partner_id=bp.id AND c.channel IN ('phone','mobile') ORDER BY is_primary DESC LIMIT 1) phone
+    FROM business_partners bp WHERE bp.id=?`).bind(id).first<Record<string,unknown>>();
+  if (!row) return json({error:"Business partner not found."},404);
+  const [communications,people,addresses,taxIds,customer,supplier] = await Promise.all([
+    db.prepare("SELECT * FROM partner_communications WHERE partner_id=? ORDER BY is_primary DESC, channel").bind(id).all(),
+    db.prepare("SELECT * FROM partner_people WHERE partner_id=? ORDER BY is_primary DESC,last_name").bind(id).all(),
+    db.prepare("SELECT a.*,GROUP_CONCAT(p.purpose, ',') purposes FROM partner_addresses a LEFT JOIN partner_address_purposes p ON p.address_id=a.id WHERE a.partner_id=? GROUP BY a.id ORDER BY a.created_at DESC").bind(id).all(),
+    db.prepare("SELECT * FROM partner_tax_ids WHERE partner_id=? ORDER BY is_primary DESC").bind(id).all(),
+    db.prepare("SELECT * FROM customer_profiles WHERE partner_id=?").bind(id).first(),
+    db.prepare("SELECT * FROM supplier_profiles WHERE partner_id=?").bind(id).first()
+  ]);
+  return json({item:partnerRow(row),communications:communications.results??[],people:people.results??[],addresses:addresses.results??[],taxIds:taxIds.results??[],customerProfile:customer??null,supplierProfile:supplier??null});
+}
+async function updatePartner(db: D1Database,id:string,input:Record<string,unknown>) {
+  const error=validatePartner({...input,roles:Array.isArray(input.roles)?input.roles:["other"]}); if(error)return json({error},400);
+  const old=await db.prepare("SELECT id FROM business_partners WHERE id=?").bind(id).first(); if(!old)return json({error:"Business partner not found."},404);
+  const timestamp=now();
+  const statements=[db.prepare(`UPDATE business_partners SET partner_type=?,legal_name=?,trading_name=?,display_name=?,search_keywords=?,business_status=?,industry=?,website=?,country_of_registration=?,registration_number=?,duns_number=?,lei=?,default_currency=?,preferred_language=?,notes=?,updated_at=? WHERE id=?`).bind(input.partnerType,str(input.legalName),opt(input.tradingName),str(input.displayName)||str(input.tradingName)||str(input.legalName),opt(input.searchKeywords),input.businessStatus||"active",opt(input.industry),opt(input.website),opt(input.countryOfRegistration),opt(input.registrationNumber),opt(input.dunsNumber),opt(input.lei),str(input.defaultCurrency).toUpperCase()||"USD",str(input.preferredLanguage)||"en",opt(input.notes),timestamp,id),
+    db.prepare("DELETE FROM partner_roles WHERE partner_id=?").bind(id),
+    ...(input.roles as Role[]).map(role=>db.prepare("INSERT INTO partner_roles(partner_id,role,created_at) VALUES(?,?,?)").bind(id,role,timestamp))];
+  await db.batch(statements); return json({id,updatedAt:timestamp});
+}
+async function addPerson(db:D1Database,partnerId:string,input:Record<string,unknown>) {
+  if(!str(input.firstName)||!str(input.lastName))return json({error:"First name and last name are required."},400);
+  const id=crypto.randomUUID(),t=now();
+  await db.batch([
+    db.prepare("INSERT INTO partner_people(id,partner_id,first_name,middle_name,last_name,salutation,job_title,department,responsibility,preferred_language,preferred_contact_method,is_primary,contact_status,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,partnerId,str(input.firstName),opt(input.middleName),str(input.lastName),opt(input.salutation),opt(input.jobTitle),opt(input.department),opt(input.responsibility),opt(input.preferredLanguage),opt(input.preferredContactMethod),input.isPrimary?1:0,input.status||"active",opt(input.notes),t,t)
+  ]);
+  for(const c of Array.isArray(input.communications)?input.communications:[]) if(isObj(c)&&str(c.value)) await db.prepare("INSERT INTO partner_communications(id,person_id,channel,value,label,is_primary,created_at) VALUES(?,?,?,?,?,?,?)").bind(crypto.randomUUID(),id,str(c.channel),str(c.value),opt(c.label),c.isPrimary?1:0,t).run();
+  return json({id},201);
+}
+async function addAddress(db:D1Database,partnerId:string,input:Record<string,unknown>) {
+  if(!str(input.countryCode)||!str(input.streetAddress))return json({error:"Country and street address are required."},400);
+  const id=crypto.randomUUID(),t=now();
+  await db.prepare("INSERT INTO partner_addresses(id,partner_id,address_name,country_code,state_province,city,district,street_address,address_line_2,postal_code,contact_person,phone,is_default_billing,is_default_shipping,valid_from,valid_to,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,partnerId,opt(input.addressName),str(input.countryCode).toUpperCase(),opt(input.stateProvince),opt(input.city),opt(input.district),str(input.streetAddress),opt(input.addressLine2),opt(input.postalCode),opt(input.contactPerson),opt(input.phone),input.isDefaultBilling?1:0,input.isDefaultShipping?1:0,opt(input.validFrom),opt(input.validTo),t,t).run();
+  for(const purpose of Array.isArray(input.purposes)?input.purposes:[]) await db.prepare("INSERT OR IGNORE INTO partner_address_purposes(address_id,purpose) VALUES(?,?)").bind(id,str(purpose)).run();
+  return json({id},201);
+}
+async function addTaxId(db:D1Database,partnerId:string,input:Record<string,unknown>) {
+  if(!str(input.identifier))return json({error:"Tax identifier is required."},400);
+  const id=crypto.randomUUID();
+  await db.prepare("INSERT INTO partner_tax_ids(id,partner_id,tax_id_type,country_code,identifier,is_primary,created_at) VALUES(?,?,?,?,?,?,?)").bind(id,partnerId,input.type||"tax",opt(input.countryCode),str(input.identifier),input.isPrimary?1:0,now()).run();
+  return json({id},201);
+}
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    if (url.pathname === "/health") {
-      return json({ status: "ok", service: "theoi", timestamp: new Date().toISOString() });
+  async fetch(request:Request,env:Env):Promise<Response>{
+    const url=new URL(request.url),path=url.pathname;
+    if(path==="/health")return json({status:"ok",service:"theoi",timestamp:now()});
+    if(path==="/api/auth/login"&&request.method==="POST"){
+      const body=await request.json().catch(()=>null) as Record<string,unknown>|null;
+      if(!body||str(body.password)!==env.APP_PASSWORD)return json({error:"Invalid password."},401);
+      const token=await sessionCookie(env.SESSION_SECRET);
+      return json({authenticated:true},{status:200,headers:{"Set-Cookie":`theoi_session=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800`}});
     }
-
-    if (!url.pathname.startsWith("/api/contacts")) {
-      return json({ error: "Not Found" }, 404);
-    }
-
-    if (!env.DB) return json({ error: "Database binding DB is not configured." }, 503);
-
-    try {
-      if (url.pathname === "/api/contacts" && request.method === "GET") {
-        return await listPartners(env.DB, url);
-      }
-      if (url.pathname === "/api/contacts" && request.method === "POST") {
-        const input = await request.json() as PartnerInput;
-        return await createPartner(env.DB, input);
-      }
-      const match = url.pathname.match(/^\/api\/contacts\/([\w-]+)$/);
-      if (match && request.method === "GET") return await getPartner(env.DB, match[1]);
-      return json({ error: "Method not allowed." }, 405);
-    } catch (error) {
-      return json({
-        error: "Contacts request failed.",
-        detail: error instanceof Error ? error.message : "Unknown error"
-      }, 500);
-    }
+    if(path==="/api/auth/session"&&request.method==="GET")return json({authenticated:await isAuthenticated(request,env.SESSION_SECRET)});
+    if(path==="/api/auth/logout"&&request.method==="POST")return json({authenticated:false},{status:200,headers:{"Set-Cookie":"theoi_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0"}});
+    if(!path.startsWith("/api/"))return json({error:"Not Found"},404);
+    if(!await isAuthenticated(request,env.SESSION_SECRET))return json({error:"Authentication required."},401);
+    try{
+      if(path==="/api/contacts"&&request.method==="GET")return await listPartners(env.DB,url);
+      if(path==="/api/contacts"&&request.method==="POST")return await createPartner(env.DB,await request.json() as Record<string,unknown>);
+      const detail=path.match(/^\/api\/contacts\/([\w-]+)$/);
+      if(detail&&request.method==="GET")return await getPartner(env.DB,detail[1]);
+      if(detail&&request.method==="PUT")return await updatePartner(env.DB,detail[1],await request.json() as Record<string,unknown>);
+      const people=path.match(/^\/api\/contacts\/([\w-]+)\/people$/);
+      if(people&&request.method==="POST")return await addPerson(env.DB,people[1],await request.json() as Record<string,unknown>);
+      const addresses=path.match(/^\/api\/contacts\/([\w-]+)\/addresses$/);
+      if(addresses&&request.method==="POST")return await addAddress(env.DB,addresses[1],await request.json() as Record<string,unknown>);
+      const tax=path.match(/^\/api\/contacts\/([\w-]+)\/tax-ids$/);
+      if(tax&&request.method==="POST")return await addTaxId(env.DB,tax[1],await request.json() as Record<string,unknown>);
+      return json({error:"Not found."},404);
+    }catch(error){return json({error:"Contacts request failed.",detail:error instanceof Error?error.message:"Unknown error"},500);}
   }
 };
