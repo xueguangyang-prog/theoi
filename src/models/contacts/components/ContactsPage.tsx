@@ -384,7 +384,7 @@ export default function ContactsPage() {
     </HStack>
     <HStack align="center" justify="between"><Heading level={2}>Business partners</Heading><Text>{loading?"Loading…":`${items.length} records`}</Text></HStack>
     <Table data={items as unknown as Array<Record<string, unknown>>} idKey="id" hasHover columns={[
-      {key:"displayName",header:"Business partner",renderCell:item=><Button label={item.displayName} variant="secondary" onClick={()=>void openPartner(item)}/>},
+      {key:"displayName",header:"Business partner",renderCell:row=>{const item=row as unknown as BusinessPartnerListItem;return <Button label={item.displayName} variant="secondary" onClick={()=>void openPartner(item)}/>;}},
       {key:"partnerCode",header:"Partner code"},{key:"roles",header:"Roles",renderCell:row=>(row as unknown as BusinessPartnerListItem).roles.join(", ")},
       {key:"countryOfRegistration",header:"Country"},{key:"businessStatus",header:"Status",renderCell:row=><Badge label={(row as unknown as BusinessPartnerListItem).businessStatus}/>},
       {key:"email",header:"Primary email"}
