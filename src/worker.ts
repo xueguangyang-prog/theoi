@@ -13,7 +13,7 @@ export interface Env { DB: D1Database; APP_PASSWORD: string; SESSION_SECRET: str
 type Role = "customer" | "supplier" | "agent" | "distributor" | "other";
 const roles: Role[] = ["customer", "supplier", "agent", "distributor", "other"];
 const json = (data: unknown, status = 200, headers: HeadersInit = {}) =>
-  Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
+  Response.json(data, { status, headers: { "Cache-Control": "no-store", ...(headers as Record<string, string>) } });
 const str = (v: unknown) => typeof v === "string" ? v.trim() : "";
 const opt = (v: unknown) => str(v) || null;
 const now = () => new Date().toISOString();
@@ -162,10 +162,10 @@ export default {
       const body=await request.json().catch(()=>null) as Record<string,unknown>|null;
       if(!body||str(body.password)!==env.APP_PASSWORD)return json({error:"Invalid password."},401);
       const token=await sessionCookie(env.SESSION_SECRET);
-      return json({authenticated:true},{status:200,headers:{"Set-Cookie":`theoi_session=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800`}});
+      return json({authenticated:true},200,{"Set-Cookie":`theoi_session=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800`});
     }
     if(path==="/api/auth/session"&&request.method==="GET")return json({authenticated:await isAuthenticated(request,env.SESSION_SECRET)});
-    if(path==="/api/auth/logout"&&request.method==="POST")return json({authenticated:false},{status:200,headers:{"Set-Cookie":"theoi_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0"}});
+    if(path==="/api/auth/logout"&&request.method==="POST")return json({authenticated:false},200,{"Set-Cookie":"theoi_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0"});
     if(!path.startsWith("/api/"))return json({error:"Not Found"},404);
     if(!await isAuthenticated(request,env.SESSION_SECRET))return json({error:"Authentication required."},401);
     try{
