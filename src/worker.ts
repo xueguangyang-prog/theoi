@@ -19,4 +19,4 @@ export default {
       { status: 404 }
     );
   }
-} satisfies ExportedHandler<Env>;
+};
