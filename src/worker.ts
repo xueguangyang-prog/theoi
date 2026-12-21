@@ -135,7 +135,9 @@ async function getPartner(db: D1Database, id: string) {
     db.prepare("SELECT * FROM customer_profiles WHERE partner_id=?").bind(id).first(),
     db.prepare("SELECT * FROM supplier_profiles WHERE partner_id=?").bind(id).first(),
     db.prepare("SELECT id,bank_name,bank_country,account_holder,account_number_last4,iban_last4,swift_bic,bank_address,currency_code,is_default FROM partner_bank_accounts WHERE partner_id=? ORDER BY is_default DESC").bind(id).all(),
-    db.prepare("SELECT id,file_name,content_type,file_size,category,description,uploaded_at FROM partner_documents WHERE partner_id=? ORDER BY uploaded_at DESC").bind(id).all(),\n    db.prepare("SELECT id,scope_type,scope_key,data_json,created_at,updated_at FROM partner_org_data WHERE partner_id=? ORDER BY scope_type,scope_key").bind(id).all(),\n    db.prepare("SELECT r.*,bp.display_name AS related_name,bp.partner_code AS related_code FROM partner_relationships r JOIN business_partners bp ON bp.id=r.related_partner_id WHERE r.partner_id=? ORDER BY r.relationship_type,bp.display_name").bind(id).all()
+    db.prepare("SELECT id,file_name,content_type,file_size,category,description,uploaded_at FROM partner_documents WHERE partner_id=? ORDER BY uploaded_at DESC").bind(id).all(),
+    db.prepare("SELECT id,scope_type,scope_key,data_json,created_at,updated_at FROM partner_org_data WHERE partner_id=? ORDER BY scope_type,scope_key").bind(id).all(),
+    db.prepare("SELECT r.*,bp.display_name AS related_name,bp.partner_code AS related_code FROM partner_relationships r JOIN business_partners bp ON bp.id=r.related_partner_id WHERE r.partner_id=? ORDER BY r.relationship_type,bp.display_name").bind(id).all()
   ]);
   return json({item:partnerRow(row),communications:communications.results??[],people:people.results??[],addresses:addresses.results??[],taxIds:taxIds.results??[],customerProfile:customer??null,supplierProfile:supplier??null,bankAccounts:bankAccounts.results??[],documents:documents.results??[],orgData:(orgData.results??[]).map((r)=>({...r,data:JSON.parse(String((r as Record<string,unknown>).data_json||"{}"))})),relationships:relationships.results??[]});
 }
@@ -172,7 +174,8 @@ async function addRelationship(db:D1Database,partnerId:string,input:Record<strin
   await db.prepare("INSERT INTO partner_relationships(id,partner_id,related_partner_id,relationship_type,valid_from,valid_to,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,partnerId,related,type,opt(input.validFrom),opt(input.validTo),opt(input.notes),t,t).run();
   return json({id},201);
 }
-\nasync function addPerson(db:D1Database,partnerId:string,input:Record<string,unknown>) {
+
+async function addPerson(db:D1Database,partnerId:string,input:Record<string,unknown>) {
   if(!str(input.firstName)||!str(input.lastName))return json({error:"First name and last name are required."},400);
   const id=crypto.randomUUID(),t=now();
   await db.batch([
@@ -298,7 +301,9 @@ export default {
       if(tax?.[1]&&request.method==="POST")return await addTaxId(env.DB,tax[1],await request.json() as Record<string,unknown>);
       const bank=path.match(/^\/api\/contacts\/([\w-]+)\/bank-accounts$/);
       if(bank?.[1]&&request.method==="POST")return await addBankAccount(env.DB,bank[1],await request.json() as Record<string,unknown>,env);
-      const relationship=path.match(/^\/api\/contacts\/relationships\/([\w-]+)$/);\n      if(relationship?.[1]&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_relationships",relationship[1]);\n      const person=path.match(/^\/api\/contacts\/people\/([\w-]+)$/);
+      const relationship=path.match(/^\/api\/contacts\/relationships\/([\w-]+)$/);
+      if(relationship?.[1]&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_relationships",relationship[1]);
+      const person=path.match(/^\/api\/contacts\/people\/([\w-]+)$/);
       if(person?.[1]&&request.method==="PUT")return await updatePerson(env.DB,person[1],await request.json() as Record<string,unknown>);
       if(person?.[1]&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_people",person[1]);
       const address=path.match(/^\/api\/contacts\/addresses\/([\w-]+)$/);
