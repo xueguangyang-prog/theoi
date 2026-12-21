@@ -227,8 +227,6 @@ export default {
       if(addresses&&request.method==="POST")return await addAddress(env.DB,addresses[1],await request.json() as Record<string,unknown>);
       const tax=path.match(/^\/api\/contacts\/([\w-]+)\/tax-ids$/);
       if(tax&&request.method==="POST")return await addTaxId(env.DB,tax[1],await request.json() as Record<string,unknown>);
-      const bank=path.match(/^\\/api\\/contacts\\/([\\w-]+)\\/bank-accounts$/);
-      if(bank&&request.method==="POST")return await addBankAccount(env.DB,bank[1],await request.json() as Record<string,unknown>,env);
       const bank=path.match(/^\/api\/contacts\/([\w-]+)\/bank-accounts$/);
       if(bank&&request.method==="POST")return await addBankAccount(env.DB,bank[1],await request.json() as Record<string,unknown>,env);
       const person=path.match(/^\/api\/contacts\/people\/([\w-]+)$/);
