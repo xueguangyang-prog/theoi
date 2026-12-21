@@ -133,7 +133,9 @@ async function getPartner(db: D1Database, id: string) {
     db.prepare("SELECT a.*,GROUP_CONCAT(p.purpose, ',') purposes FROM partner_addresses a LEFT JOIN partner_address_purposes p ON p.address_id=a.id WHERE a.partner_id=? GROUP BY a.id ORDER BY a.created_at DESC").bind(id).all(),
     db.prepare("SELECT * FROM partner_tax_ids WHERE partner_id=? ORDER BY is_primary DESC").bind(id).all(),
     db.prepare("SELECT * FROM customer_profiles WHERE partner_id=?").bind(id).first(),
-    db.prepare("SELECT * FROM supplier_profiles WHERE partner_id=?").bind(id).first()
+    db.prepare("SELECT * FROM supplier_profiles WHERE partner_id=?").bind(id).first(),
+    db.prepare("SELECT id,bank_name,bank_country,account_holder,account_number_last4,iban_last4,swift_bic,bank_address,currency_code,is_default FROM partner_bank_accounts WHERE partner_id=? ORDER BY is_default DESC").bind(id).all(),
+    db.prepare("SELECT id,file_name,content_type,file_size,category,description,uploaded_at FROM partner_documents WHERE partner_id=? ORDER BY uploaded_at DESC").bind(id).all()
   ]);
   return json({item:partnerRow(row),communications:communications.results??[],people:people.results??[],addresses:addresses.results??[],taxIds:taxIds.results??[],customerProfile:customer??null,supplierProfile:supplier??null,bankAccounts:bankAccounts.results??[],documents:documents.results??[]});
 }
@@ -243,43 +245,45 @@ export default {
       return json({authenticated:true},200,{"Set-Cookie":`theoi_session=${token}; HttpOnly${secure}; SameSite=Strict; Path=/; Max-Age=604800`});
     }
     if(path==="/api/auth/session"&&request.method==="GET")return json({authenticated:await isAuthenticated(request,env.SESSION_SECRET)});
-    if(path==="/api/auth/logout"&&request.method==="POST")const secure=new URL(request.url).protocol==="https:"?"; Secure":"";
-    return json({authenticated:false},200,{"Set-Cookie":`theoi_session=; HttpOnly${secure}; SameSite=Strict; Path=/; Max-Age=0`});
+    if(path==="/api/auth/logout"&&request.method==="POST"){
+      const secure=new URL(request.url).protocol==="https:"?"; Secure":"";
+      return json({authenticated:false},200,{"Set-Cookie":`theoi_session=; HttpOnly${secure}; SameSite=Strict; Path=/; Max-Age=0`});
+    }
     if(!path.startsWith("/api/"))return json({error:"Not Found"},404);
     if(!await isAuthenticated(request,env.SESSION_SECRET))return json({error:"Authentication required."},401);
     try{
       if(path==="/api/contacts"&&request.method==="GET")return await listPartners(env.DB,url);
       if(path==="/api/contacts"&&request.method==="POST")return await createPartner(env.DB,await request.json() as Record<string,unknown>);
       const detail=path.match(/^\/api\/contacts\/([\w-]+)$/);
-      if(detail&&request.method==="GET")return await getPartner(env.DB,detail[1]);
-      if(detail&&request.method==="PUT")return await updatePartner(env.DB,detail[1],await request.json() as Record<string,unknown>);
+      if(detail&&request.method==="GET")return await getPartner(env.DB,detail![1]!);
+      if(detail&&request.method==="PUT")return await updatePartner(env.DB,detail![1]!,await request.json() as Record<string,unknown>);
       const people=path.match(/^\/api\/contacts\/([\w-]+)\/people$/);
-      if(people&&request.method==="POST")return await addPerson(env.DB,people[1],await request.json() as Record<string,unknown>);
+      if(people&&request.method==="POST")return await addPerson(env.DB,people![1]!,await request.json() as Record<string,unknown>);
       const addresses=path.match(/^\/api\/contacts\/([\w-]+)\/addresses$/);
-      if(addresses&&request.method==="POST")return await addAddress(env.DB,addresses[1],await request.json() as Record<string,unknown>);
+      if(addresses&&request.method==="POST")return await addAddress(env.DB,addresses![1]!,await request.json() as Record<string,unknown>);
       const tax=path.match(/^\/api\/contacts\/([\w-]+)\/tax-ids$/);
-      if(tax&&request.method==="POST")return await addTaxId(env.DB,tax[1],await request.json() as Record<string,unknown>);
+      if(tax&&request.method==="POST")return await addTaxId(env.DB,tax![1]!,await request.json() as Record<string,unknown>);
       const bank=path.match(/^\/api\/contacts\/([\w-]+)\/bank-accounts$/);
-      if(bank&&request.method==="POST")return await addBankAccount(env.DB,bank[1],await request.json() as Record<string,unknown>,env);
+      if(bank&&request.method==="POST")return await addBankAccount(env.DB,bank![1]!,await request.json() as Record<string,unknown>,env);
       const person=path.match(/^\/api\/contacts\/people\/([\w-]+)$/);
-      if(person&&request.method==="PUT")return await updatePerson(env.DB,person[1],await request.json() as Record<string,unknown>);
-      if(person&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_people",person[1]);
+      if(person&&request.method==="PUT")return await updatePerson(env.DB,person![1]!,await request.json() as Record<string,unknown>);
+      if(person&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_people",person![1]!);
       const address=path.match(/^\/api\/contacts\/addresses\/([\w-]+)$/);
-      if(address&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_addresses",address[1]);
+      if(address&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_addresses",address![1]!);
       const taxId=path.match(/^\/api\/contacts\/tax-ids\/([\w-]+)$/);
-      if(taxId&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_tax_ids",taxId[1]);
+      if(taxId&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_tax_ids",taxId![1]!);
       const docs=path.match(/^\/api\/contacts\/([\w-]+)\/documents$/);
-      if(docs&&request.method==="POST")return await uploadDocument(env.DB,env.FILES,docs[1],request);
+      if(docs&&request.method==="POST")return await uploadDocument(env.DB,env.FILES,docs![1]!,request);
       const doc=path.match(/^\/api\/contacts\/([\w-]+)\/documents\/([\w-]+)$/);
-      if(doc&&request.method==="GET")return await downloadDocument(env.DB,env.FILES,doc[1],doc[2]);
-      if(doc&&request.method==="DELETE")return await removeDocument(env.DB,env.FILES,doc[1],doc[2]);
+      if(doc&&request.method==="GET")return await downloadDocument(env.DB,env.FILES,doc![1]!,doc[2]);
+      if(doc&&request.method==="DELETE")return await removeDocument(env.DB,env.FILES,doc![1]!,doc[2]);
       const bankId=path.match(/^\/api\/contacts\/bank-accounts\/([\w-]+)$/);
-      if(bankId&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_bank_accounts",bankId[1]);
+      if(bankId&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_bank_accounts",bankId![1]!);
       const customer=path.match(/^\/api\/contacts\/([\w-]+)\/customer-profile$/);
-      if(customer&&request.method==="PUT")return await saveCustomerProfile(env.DB,customer[1],await request.json() as Record<string,unknown>);
+      if(customer&&request.method==="PUT")return await saveCustomerProfile(env.DB,customer![1]!,await request.json() as Record<string,unknown>);
       const supplier=path.match(/^\/api\/contacts\/([\w-]+)\/supplier-profile$/);
-      if(supplier&&request.method==="PUT")return await saveSupplierProfile(env.DB,supplier[1],await request.json() as Record<string,unknown>);
+      if(supplier&&request.method==="PUT")return await saveSupplierProfile(env.DB,supplier![1]!,await request.json() as Record<string,unknown>);
       return json({error:"Not found."},404);
-    }catch(error){return json({error:"Contacts request failed.",detail:error instanceof Error?error.message:"Unknown error"},500);}
+    }catch(error){return json({error:"Contacts request failed.",detail:error instanceof Error?error.message:String(error)},500);}
   }
 };
