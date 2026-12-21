@@ -19,7 +19,7 @@ import {
   contactsApi,
   type BusinessPartnerInput,
   type BusinessPartnerListItem
-} from "../../models/contacts/api";
+} from "../api";
 
 type View = "list" | "create" | "detail";
 type DetailTab =
@@ -62,12 +62,6 @@ const detailTabs: Array<{ value: DetailTab; label: string }> = [
   { value: "documents", label: "Documents" },
   { value: "notes", label: "Notes" }
 ];
-
-function statusVariant(status: string): "success" | "neutral" | "danger" {
-  if (status === "active") return "success";
-  if (status === "blocked") return "danger";
-  return "neutral";
-}
 
 export default function ContactsPage() {
   const [view, setView] = useState<View>("list");
@@ -167,7 +161,7 @@ export default function ContactsPage() {
 
   const pageHeader = (
     <HStack align="center" justify="between">
-      <VStack gap="xs">
+      <VStack gap={1}>
         <Heading level={1}>Contacts</Heading>
         <Text>Manage customers, suppliers, and business partner master data.</Text>
       </VStack>
@@ -177,36 +171,36 @@ export default function ContactsPage() {
 
   if (view === "create") {
     return (
-      <VStack gap="lg">
+      <VStack gap={4}>
         <HStack align="center" justify="between">
-          <VStack gap="xs">
+          <VStack gap={1}>
             <Heading level={1}>New business partner</Heading>
             <Text>Create one master record and assign one or more business roles.</Text>
           </VStack>
           <Button label="Back to contacts" variant="secondary" onClick={() => setView("list")} />
         </HStack>
-        {error ? <Text color="danger">{error}</Text> : null}
-        <VStack gap="md">
+        {error ? <Text >{error}</Text> : null}
+        <VStack gap={3}>
           <Heading level={2}>General information</Heading>
-          <HStack gap="md">
+          <HStack gap={3}>
             <Selector label="Partner type" options={typeOptions} value={partnerType} onChange={setPartnerType} />
             <Selector label="Business role" options={roleOptions} value={newRole} onChange={setNewRole} />
           </HStack>
-          <HStack gap="md">
+          <HStack gap={3}>
             <TextInput label="Legal name" value={legalName} onChange={setLegalName} placeholder="Registered legal name" />
             <TextInput label="Trading name" value={tradingName} onChange={setTradingName} placeholder="Trading or brand name" />
           </HStack>
           <TextInput label="Display name" value={displayName} onChange={setDisplayName} placeholder="Name shown across the workspace" />
-          <HStack gap="md">
+          <HStack gap={3}>
             <TextInput label="Country of registration" value={country} onChange={setCountry} placeholder="Country or ISO code" />
             <TextInput label="Website" value={website} onChange={setWebsite} placeholder="https://" />
           </HStack>
           <Heading level={2}>Primary communication</Heading>
-          <HStack gap="md">
+          <HStack gap={3}>
             <TextInput label="Email" value={email} onChange={setEmail} placeholder="name@company.com" />
             <TextInput label="Phone" value={phone} onChange={setPhone} placeholder="+1 ..." />
           </HStack>
-          <HStack gap="sm">
+          <HStack gap={2}>
             <Button label={loading ? "Saving…" : "Create business partner"} onClick={() => void savePartner()} isDisabled={loading || !legalName.trim()} />
             <Button label="Cancel" variant="secondary" onClick={() => setView("list")} />
           </HStack>
@@ -217,15 +211,15 @@ export default function ContactsPage() {
 
   if (view === "detail" && selected) {
     return (
-      <VStack gap="lg">
+      <VStack gap={4}>
         <HStack align="center" justify="between">
-          <VStack gap="xs">
+          <VStack gap={1}>
             <Heading level={1}>{selected.displayName}</Heading>
-            <HStack align="center" gap="sm">
+            <HStack align="center" gap={2}>
               <Text>{selected.partnerCode}</Text>
               <Badge label={selected.partnerType === "company" ? "Company" : "Individual"} />
-              <Badge label={selected.businessStatus} variant={statusVariant(selected.businessStatus)} />
-              {selected.roles.map((itemRole) => <Badge key={itemRole} label={itemRole} />)}
+              <Badge label={selected.businessStatus}  />
+              {selected.roles.map((itemRole: string) => <Badge key={itemRole} label={itemRole} />)}
             </HStack>
           </VStack>
           <Button label="Back to contacts" variant="secondary" onClick={() => setView("list")} />
@@ -234,39 +228,39 @@ export default function ContactsPage() {
           {detailTabs.map((tab) => <Tab key={tab.value} value={tab.value} label={tab.label} />)}
         </TabList>
         {detailTab === "overview" ? (
-          <VStack gap="md">
+          <VStack gap={3}>
             <Heading level={2}>Business partner overview</Heading>
-            <HStack gap="xl">
-              <VStack gap="xs">
+            <HStack gap={6}>
+              <VStack gap={1}>
                 <Text color="secondary">Legal name</Text>
                 <Text>{selected.legalName}</Text>
               </VStack>
-              <VStack gap="xs">
+              <VStack gap={1}>
                 <Text color="secondary">Country</Text>
                 <Text>{selected.countryOfRegistration || "—"}</Text>
               </VStack>
-              <VStack gap="xs">
+              <VStack gap={1}>
                 <Text color="secondary">Default currency</Text>
                 <Text>{selected.defaultCurrency}</Text>
               </VStack>
             </HStack>
-            <HStack gap="xl">
-              <VStack gap="xs">
+            <HStack gap={6}>
+              <VStack gap={1}>
                 <Text color="secondary">Email</Text>
                 <Text>{selected.email || "—"}</Text>
               </VStack>
-              <VStack gap="xs">
+              <VStack gap={1}>
                 <Text color="secondary">Phone</Text>
                 <Text>{selected.phone || "—"}</Text>
               </VStack>
-              <VStack gap="xs">
+              <VStack gap={1}>
                 <Text color="secondary">Website</Text>
                 <Text>{selected.website || "—"}</Text>
               </VStack>
             </HStack>
           </VStack>
         ) : (
-          <VStack gap="sm">
+          <VStack gap={2}>
             <Heading level={2}>{detailTabs.find((tab) => tab.value === detailTab)?.label}</Heading>
             <Text>Fields and related records for this section will appear here as the module is completed.</Text>
           </VStack>
@@ -276,10 +270,10 @@ export default function ContactsPage() {
   }
 
   return (
-    <VStack gap="lg">
+    <VStack gap={4}>
       {pageHeader}
       {error ? <Text color="danger">{error}</Text> : null}
-      <HStack gap="md" align="end">
+      <HStack gap={3} align="end">
         <TextInput label="Search business partners" value={query} onChange={setQuery} placeholder="Name, partner code, or registration number" />
         <Selector label="Business role" options={[{ value: "", label: "All roles" }, ...roleOptions]} value={role} onChange={setRole} />
         <Selector label="Status" options={statusOptions} value={status} onChange={setStatus} />
@@ -303,19 +297,19 @@ export default function ContactsPage() {
           {items.map((partner) => (
             <TableRow key={partner.id}>
               <TableCell>
-                <Button label={partner.displayName} variant="tertiary" onClick={() => void openPartner(partner)} />
+                <Button label={partner.displayName} variant="secondary" onClick={() => void openPartner(partner)} />
               </TableCell>
               <TableCell>{partner.partnerCode}</TableCell>
               <TableCell>{partner.roles.join(", ")}</TableCell>
               <TableCell>{partner.countryOfRegistration || "—"}</TableCell>
-              <TableCell><Badge label={partner.businessStatus} variant={statusVariant(partner.businessStatus)} /></TableCell>
+              <TableCell><Badge label={partner.businessStatus}  /></TableCell>
               <TableCell>{partner.email || "—"}</TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
       {!loading && items.length === 0 ? (
-        <VStack gap="sm">
+        <VStack gap={2}>
           <Text>No business partners found.</Text>
           <Button label="Create your first business partner" onClick={openCreate} />
         </VStack>
