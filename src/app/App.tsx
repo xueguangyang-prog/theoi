@@ -48,27 +48,32 @@ export default function App() {
   );
 
   return (
-    <AppShell height="fill" sideNav={sideNav}>
-      <Layout>
-        <LayoutContent>
-          <VStack gap="lg">
-            <VStack gap="xs">
-              <Heading level={1}>Contacts</Heading>
-              <Text type="body">
-                Manage customers, suppliers, and business partner master data.
-              </Text>
+    <AppShell
+      height="fill"
+      sideNav={sideNav}
+    >
+      <Layout
+        content={
+          <LayoutContent>
+            <VStack gap="lg">
+              <VStack gap="xs">
+                <Heading level={1}>Contacts</Heading>
+                <Text type="body">
+                  Manage customers, suppliers, and business partner master data.
+                </Text>
+              </VStack>
+              <VStack gap="xs">
+                <Heading level={2}>Business partners</Heading>
+                <Text type="supporting">
+                  The Contacts workspace is being initialized. Partner records,
+                  search, role profiles, addresses, and financial details will be
+                  added in the next implementation step.
+                </Text>
+              </VStack>
             </VStack>
-            <VStack gap="xs">
-              <Heading level={2}>Business partners</Heading>
-              <Text type="supporting">
-                The Contacts workspace is being initialized. Partner records,
-                search, role profiles, addresses, and financial details will be
-                added in the next implementation step.
-              </Text>
-            </VStack>
-          </VStack>
-        </LayoutContent>
-      </Layout>
+          </LayoutContent>
+        }
+      />
     </AppShell>
   );
 }
