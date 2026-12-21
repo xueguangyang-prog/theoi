@@ -157,7 +157,8 @@ async function addPerson(db:D1Database,partnerId:string,input:Record<string,unkn
   await db.batch([
     db.prepare("INSERT INTO partner_people(id,partner_id,first_name,middle_name,last_name,salutation,job_title,department,responsibility,preferred_language,preferred_contact_method,is_primary,contact_status,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,partnerId,str(input.firstName),opt(input.middleName),str(input.lastName),opt(input.salutation),opt(input.jobTitle),opt(input.department),opt(input.responsibility),opt(input.preferredLanguage),opt(input.preferredContactMethod),input.isPrimary?1:0,input.status||"active",opt(input.notes),t,t)
   ]);
-  for(const c of Array.isArray(input.communications)?input.communications:[]) if(isObj(c)&&str(c.value)) await db.prepare("INSERT INTO partner_communications(id,person_id,channel,value,label,is_primary,created_at) VALUES(?,?,?,?,?,?,?)").bind(crypto.randomUUID(),id,str(c.channel),str(c.value),opt(c.label),c.isPrimary?1:0,t).run();
+  if(str(input.email))await db.prepare("INSERT INTO partner_communications(id,person_id,channel,value,is_primary,created_at) VALUES(?,?, 'email', ?,1,?)").bind(crypto.randomUUID(),id,str(input.email),t).run();
+  if(str(input.phone))await db.prepare("INSERT INTO partner_communications(id,person_id,channel,value,is_primary,created_at) VALUES(?,?, 'phone', ?,0,?)").bind(crypto.randomUUID(),id,str(input.phone),t).run();
   return json({id},201);
 }
 async function addAddress(db:D1Database,partnerId:string,input:Record<string,unknown>) {
