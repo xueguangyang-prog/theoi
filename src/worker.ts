@@ -275,8 +275,8 @@ export default {
       const docs=path.match(/^\/api\/contacts\/([\w-]+)\/documents$/);
       if(docs&&request.method==="POST")return await uploadDocument(env.DB,env.FILES,docs![1]!,request);
       const doc=path.match(/^\/api\/contacts\/([\w-]+)\/documents\/([\w-]+)$/);
-      if(doc&&request.method==="GET")return await downloadDocument(env.DB,env.FILES,doc![1]!,doc[2]);
-      if(doc&&request.method==="DELETE")return await removeDocument(env.DB,env.FILES,doc![1]!,doc[2]);
+      if(doc&&request.method==="GET")return await downloadDocument(env.DB,env.FILES,doc![1]!,doc![2]!);
+      if(doc&&request.method==="DELETE")return await removeDocument(env.DB,env.FILES,doc![1]!,doc![2]!);
       const bankId=path.match(/^\/api\/contacts\/bank-accounts\/([\w-]+)$/);
       if(bankId&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_bank_accounts",bankId![1]!);
       const customer=path.match(/^\/api\/contacts\/([\w-]+)\/customer-profile$/);
