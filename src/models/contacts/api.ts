@@ -20,7 +20,7 @@ export interface BusinessPartnerInput {
   email?: string;
   phone?: string;
 }
-export interface BusinessPartnerListItem extends BusinessPartner { email?: string | null; phone?: string | null }
+export interface BusinessPartnerListItem extends BusinessPartner { [key: string]: unknown; email?: string | null; phone?: string | null }
 export interface BusinessPartnerDetail {
   item: BusinessPartnerListItem;
   communications: Array<Record<string, unknown>>;
@@ -82,5 +82,4 @@ export const contactsApi = {
   },
   downloadDocument(id:string,documentId:string) { return fetch(`/api/contacts/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}`,{credentials:"same-origin"}); },
   deleteDocument(id:string,documentId:string) { return request<{deleted:boolean}>(`/api/contacts/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}`,{method:"DELETE"}); },
-  addBankAccount(id:string,input:{bankName:string;bankCountry:string;accountHolder:string;accountNumber?:string;iban?:string;swiftBic?:string;bankAddress?:string;currencyCode:string;isDefault?:boolean}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/bank-accounts`,{method:"POST",body:JSON.stringify(input)}); }
 };
