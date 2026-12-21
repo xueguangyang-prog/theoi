@@ -204,7 +204,7 @@ async function downloadDocument(db:D1Database,files:R2BucketLike|undefined,partn
   const row=await db.prepare("SELECT object_key,file_name,content_type FROM partner_documents WHERE id=? AND partner_id=?").bind(documentId,partnerId).first<{object_key:string;file_name:string;content_type:string}>();
   if(!row)return json({error:"Document not found."},404);
   const object=await files.get(row.object_key);if(!object?.body)return json({error:"Document file is missing from storage."},404);
-  const name=row.file_name.replace(/["\\r\
+  const name=row.file_name.split("\"").join("_").split(String.fromCharCode(10)).join("_").split(String.fromCharCode(13)).join("_");
 ]/g,"_");
   return new Response(object.body,{headers:{"Content-Type":row.content_type,"Content-Disposition":`attachment; filename="${name}"`,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 }
