@@ -7,7 +7,8 @@ export default defineConfig({
     react(),
     cloudflare({
       viteEnvironment: { name: "worker" },
-      config: {
+      config: (loadedConfig) => ({
+        ...loadedConfig,
         name: "theoi",
         main: "./src/worker.ts",
         compatibility_date: "2026-12-21",
@@ -23,7 +24,7 @@ export default defineConfig({
             database_id: "cffd1ac3-3b6f-4ae9-b33b-d0c3593dda88"
           }
         ]
-      }
+      })
     })
   ],
   environments: {
