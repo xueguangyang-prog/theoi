@@ -160,6 +160,17 @@ export default function ContactsPage() {
     finally{setLoading(false);}
   }
 
+  async function addBank() {
+    if(!detail)return;
+    setLoading(true);setError("");
+    try {
+      await contactsApi.addBankAccount(detail.item.id,{bankName,bankCountry,accountHolder:bankHolder,accountNumber:bankNumber,iban:bankIban,swiftBic:bankSwift,currencyCode:bankCurrency});
+      setBankNumber("");setBankIban("");await refreshDetail();
+    } catch(e) { setError(e instanceof Error?e.message:"Unable to add bank account."); }
+    finally { setLoading(false); }
+  }
+
+
   if(authenticated===null)return <VStack gap={2}><Text>Checking secure session…</Text></VStack>;
   if(!authenticated)return (
     <VStack gap={3}>
