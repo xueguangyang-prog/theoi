@@ -37,7 +37,20 @@ async function sessionCookie(secret: string) {
   const payload = b64url(new TextEncoder().encode(JSON.stringify({ exp: Date.now() + 7 * 86400000 })));
   return payload + "." + b64url(await hmac(secret, payload));
 }
-function secureEqual(left: string, right: string) {\n  const a=new TextEncoder().encode(left), b=new TextEncoder().encode(right);\n  if(a.length!==b.length)return false;\n  let diff=0; for(let i=0;i<a.length;i++)diff|=a[i]^b[i]; return diff===0;\n}\nasync function encryptBankValue(value:string,keyText:string) {\n  const raw=fromB64url(keyText);\n  if(raw.length!==32)throw new Error("BANK_ENCRYPTION_KEY must be a base64url-encoded 32-byte key.");\n  const key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt"]);\n  const iv=crypto.getRandomValues(new Uint8Array(12));\n  const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(value));\n  return b64url(iv)+"."+b64url(new Uint8Array(encrypted));\n}\nasync function isAuthenticated(request: Request, secret: string) {
+function secureEqual(left: string, right: string) {
+  const a=new TextEncoder().encode(left), b=new TextEncoder().encode(right);
+  if(a.length!==b.length)return false;
+  let diff=0; for(let i=0;i<a.length;i++)diff|=a[i]^b[i]; return diff===0;
+}
+async function encryptBankValue(value:string,keyText:string) {
+  const raw=fromB64url(keyText);
+  if(raw.length!==32)throw new Error("BANK_ENCRYPTION_KEY must be a base64url-encoded 32-byte key.");
+  const key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt"]);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(value));
+  return b64url(iv)+"."+b64url(new Uint8Array(encrypted));
+}
+async function isAuthenticated(request: Request, secret: string) {
   const cookie = request.headers.get("Cookie") || "";
   const match = cookie.match(/(?:^|;\s*)theoi_session=([^;]+)/);
   if (!match) return false;
@@ -168,6 +181,24 @@ async function addTaxId(db:D1Database,partnerId:string,input:Record<string,unkno
   await db.prepare("INSERT INTO partner_tax_ids(id,partner_id,tax_id_type,country_code,identifier,is_primary,created_at) VALUES(?,?,?,?,?,?,?)").bind(id,partnerId,input.type||"tax",opt(input.countryCode),str(input.identifier),input.isPrimary?1:0,now()).run();
   return json({id},201);
 }
+
+async function updatePerson(db:D1Database,id:string,input:Record<string,unknown>) {
+  if(!str(input.firstName)||!str(input.lastName))return json({error:"First name and last name are required."},400);
+  await db.prepare("UPDATE partner_people SET first_name=?,middle_name=?,last_name=?,salutation=?,job_title=?,department=?,responsibility=?,preferred_language=?,preferred_contact_method=?,is_primary=?,contact_status=?,notes=?,updated_at=? WHERE id=?").bind(str(input.firstName),opt(input.middleName),str(input.lastName),opt(input.salutation),opt(input.jobTitle),opt(input.department),opt(input.responsibility),opt(input.preferredLanguage),opt(input.preferredContactMethod),input.isPrimary?1:0,input.status||"active",opt(input.notes),now(),id).run();
+  return json({updated:true});
+}
+async function deleteOwnedRecord(db:D1Database,table:"partner_people"|"partner_addresses"|"partner_tax_ids"|"partner_bank_accounts",id:string) {
+  await db.prepare(`DELETE FROM ${table} WHERE id=?`).bind(id).run();
+  return json({deleted:true});
+}
+async function saveCustomerProfile(db:D1Database,id:string,input:Record<string,unknown>) {
+  await db.prepare("INSERT INTO customer_profiles(partner_id,customer_category,customer_segment,market_region,sales_channel,payment_terms,credit_limit_minor,incoterms_code,incoterms_location,preferred_shipping_method,customer_since,lead_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(partner_id) DO UPDATE SET customer_category=excluded.customer_category,customer_segment=excluded.customer_segment,market_region=excluded.market_region,sales_channel=excluded.sales_channel,payment_terms=excluded.payment_terms,credit_limit_minor=excluded.credit_limit_minor,incoterms_code=excluded.incoterms_code,incoterms_location=excluded.incoterms_location,preferred_shipping_method=excluded.preferred_shipping_method,customer_since=excluded.customer_since,lead_source=excluded.lead_source").bind(id,opt(input.customerCategory),opt(input.customerSegment),opt(input.marketRegion),opt(input.salesChannel),opt(input.paymentTerms),Number.isSafeInteger(input.creditLimitMinor)?input.creditLimitMinor:null,opt(input.incotermsCode),opt(input.incotermsLocation),opt(input.preferredShippingMethod),opt(input.customerSince),opt(input.leadSource)).run();
+  return json({saved:true});
+}
+async function saveSupplierProfile(db:D1Database,id:string,input:Record<string,unknown>) {
+  await db.prepare("INSERT INTO supplier_profiles(partner_id,supplier_category,supplier_reference,payment_terms,incoterms_code,incoterms_location,lead_time_days,minimum_order_quantity,quality_certifications,supplier_status) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(partner_id) DO UPDATE SET supplier_category=excluded.supplier_category,supplier_reference=excluded.supplier_reference,payment_terms=excluded.payment_terms,incoterms_code=excluded.incoterms_code,incoterms_location=excluded.incoterms_location,lead_time_days=excluded.lead_time_days,minimum_order_quantity=excluded.minimum_order_quantity,quality_certifications=excluded.quality_certifications,supplier_status=excluded.supplier_status").bind(id,opt(input.supplierCategory),opt(input.supplierReference),opt(input.paymentTerms),opt(input.incotermsCode),opt(input.incotermsLocation),Number.isInteger(input.leadTimeDays)?input.leadTimeDays:null,opt(input.minimumOrderQuantity),JSON.stringify(Array.isArray(input.qualityCertifications)?input.qualityCertifications:[]),input.status||"active").run();
+  return json({saved:true});
+}
 export default {
   async fetch(request:Request,env:Env):Promise<Response>{
     const url=new URL(request.url),path=url.pathname;
@@ -176,10 +207,12 @@ export default {
       const body=await request.json().catch(()=>null) as Record<string,unknown>|null;
       if(!body||!secureEqual(str(body.password),env.APP_PASSWORD))return json({error:"Invalid password."},401);
       const token=await sessionCookie(env.SESSION_SECRET);
-      const secure=new URL(request.url).protocol==="https:"?"; Secure":"";\n      return json({authenticated:true},200,{"Set-Cookie":`theoi_session=${token}; HttpOnly${secure}; SameSite=Strict; Path=/; Max-Age=604800`});
+      const secure=new URL(request.url).protocol==="https:"?"; Secure":"";
+      return json({authenticated:true},200,{"Set-Cookie":`theoi_session=${token}; HttpOnly${secure}; SameSite=Strict; Path=/; Max-Age=604800`});
     }
     if(path==="/api/auth/session"&&request.method==="GET")return json({authenticated:await isAuthenticated(request,env.SESSION_SECRET)});
-    if(path==="/api/auth/logout"&&request.method==="POST")const secure=new URL(request.url).protocol==="https:"?"; Secure":"";\n    return json({authenticated:false},200,{"Set-Cookie":`theoi_session=; HttpOnly${secure}; SameSite=Strict; Path=/; Max-Age=0`});
+    if(path==="/api/auth/logout"&&request.method==="POST")const secure=new URL(request.url).protocol==="https:"?"; Secure":"";
+    return json({authenticated:false},200,{"Set-Cookie":`theoi_session=; HttpOnly${secure}; SameSite=Strict; Path=/; Max-Age=0`});
     if(!path.startsWith("/api/"))return json({error:"Not Found"},404);
     if(!await isAuthenticated(request,env.SESSION_SECRET))return json({error:"Authentication required."},401);
     try{
@@ -193,7 +226,24 @@ export default {
       const addresses=path.match(/^\/api\/contacts\/([\w-]+)\/addresses$/);
       if(addresses&&request.method==="POST")return await addAddress(env.DB,addresses[1],await request.json() as Record<string,unknown>);
       const tax=path.match(/^\/api\/contacts\/([\w-]+)\/tax-ids$/);
-      if(tax&&request.method==="POST")return await addTaxId(env.DB,tax[1],await request.json() as Record<string,unknown>);\n      const bank=path.match(/^\\/api\\/contacts\\/([\\w-]+)\\/bank-accounts$/);\n      if(bank&&request.method==="POST")return await addBankAccount(env.DB,bank[1],await request.json() as Record<string,unknown>,env);
+      if(tax&&request.method==="POST")return await addTaxId(env.DB,tax[1],await request.json() as Record<string,unknown>);
+      const bank=path.match(/^\\/api\\/contacts\\/([\\w-]+)\\/bank-accounts$/);
+      if(bank&&request.method==="POST")return await addBankAccount(env.DB,bank[1],await request.json() as Record<string,unknown>,env);
+      const bank=path.match(/^\/api\/contacts\/([\w-]+)\/bank-accounts$/);
+      if(bank&&request.method==="POST")return await addBankAccount(env.DB,bank[1],await request.json() as Record<string,unknown>,env);
+      const person=path.match(/^\/api\/contacts\/people\/([\w-]+)$/);
+      if(person&&request.method==="PUT")return await updatePerson(env.DB,person[1],await request.json() as Record<string,unknown>);
+      if(person&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_people",person[1]);
+      const address=path.match(/^\/api\/contacts\/addresses\/([\w-]+)$/);
+      if(address&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_addresses",address[1]);
+      const taxId=path.match(/^\/api\/contacts\/tax-ids\/([\w-]+)$/);
+      if(taxId&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_tax_ids",taxId[1]);
+      const bankId=path.match(/^\/api\/contacts\/bank-accounts\/([\w-]+)$/);
+      if(bankId&&request.method==="DELETE")return await deleteOwnedRecord(env.DB,"partner_bank_accounts",bankId[1]);
+      const customer=path.match(/^\/api\/contacts\/([\w-]+)\/customer-profile$/);
+      if(customer&&request.method==="PUT")return await saveCustomerProfile(env.DB,customer[1],await request.json() as Record<string,unknown>);
+      const supplier=path.match(/^\/api\/contacts\/([\w-]+)\/supplier-profile$/);
+      if(supplier&&request.method==="PUT")return await saveSupplierProfile(env.DB,supplier[1],await request.json() as Record<string,unknown>);
       return json({error:"Not found."},404);
     }catch(error){return json({error:"Contacts request failed.",detail:error instanceof Error?error.message:"Unknown error"},500);}
   }
