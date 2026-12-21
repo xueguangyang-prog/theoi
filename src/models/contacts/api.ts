@@ -1,68 +1,67 @@
-import type { BusinessPartner, PartnerRole, PartnerStatus, PartnerType } from "./models";
+import type { BusinessPartner, PartnerPerson, PartnerAddress, PartnerTaxId, CustomerProfile, SupplierProfile } from "./models";
 
 export interface BusinessPartnerInput {
-  partnerType: PartnerType;
+  partnerType: "company" | "individual";
   legalName: string;
   tradingName?: string;
   displayName?: string;
-  businessStatus?: PartnerStatus;
-  roles: PartnerRole[];
+  searchKeywords?: string;
+  businessStatus?: "active" | "inactive" | "blocked";
+  roles: Array<"customer" | "supplier" | "agent" | "distributor" | "other">;
   industry?: string;
   website?: string;
   countryOfRegistration?: string;
   registrationNumber?: string;
+  dunsNumber?: string;
+  lei?: string;
   defaultCurrency?: string;
   preferredLanguage?: string;
+  notes?: string;
   email?: string;
   phone?: string;
 }
-
-export interface BusinessPartnerListItem extends BusinessPartner {
-  email?: string | null;
-  phone?: string | null;
-}
-
+export interface BusinessPartnerListItem extends BusinessPartner { email?: string | null; phone?: string | null }
 export interface BusinessPartnerDetail {
   item: BusinessPartnerListItem;
-  people: Array<Record<string, unknown>>;
-  addresses: Array<Record<string, unknown>>;
-  taxIds: Array<Record<string, unknown>>;
+  communications: Array<Record<string, unknown>>;
+  people: PartnerPerson[];
+  addresses: PartnerAddress[];
+  taxIds: PartnerTaxId[];
+  customerProfile: CustomerProfile | null;
+  supplierProfile: SupplierProfile | null;
 }
-
+export interface AddressInput {
+  addressName?: string; purposes: string[]; countryCode: string; stateProvince?: string;
+  city?: string; district?: string; streetAddress: string; addressLine2?: string;
+  postalCode?: string; contactPerson?: string; phone?: string; isDefaultBilling?: boolean;
+  isDefaultShipping?: boolean; validFrom?: string; validTo?: string;
+}
+export interface PersonInput {
+  firstName: string; middleName?: string; lastName: string; salutation?: string;
+  jobTitle?: string; department?: string; responsibility?: string;
+  preferredLanguage?: string; preferredContactMethod?: string; isPrimary?: boolean;
+  status?: "active" | "inactive"; notes?: string;
+  communications?: Array<{channel:string;value:string;label?:string;isPrimary?:boolean}>;
+}
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...init?.headers
-    }
-  });
+  const response = await fetch(path, { ...init, credentials: "same-origin", headers: { "Content-Type": "application/json", ...init?.headers } });
   const payload = await response.json() as T & { error?: string };
-  if (!response.ok) {
-    throw new Error(payload.error ?? `Request failed with status ${response.status}`);
-  }
+  if (!response.ok) throw new Error(payload.error ?? `Request failed with status ${response.status}`);
   return payload;
 }
-
 export const contactsApi = {
-  list(params: { q?: string; role?: string; status?: string } = {}) {
-    const query = new URLSearchParams();
-    if (params.q) query.set("q", params.q);
-    if (params.role) query.set("role", params.role);
-    if (params.status) query.set("status", params.status);
-    return request<{ items: BusinessPartnerListItem[] }>(
-      `/api/contacts${query.size ? `?${query.toString()}` : ""}`
-    );
+  session() { return request<{authenticated:boolean}>("/api/auth/session"); },
+  login(password:string) { return request<{authenticated:boolean}>("/api/auth/login",{method:"POST",body:JSON.stringify({password})}); },
+  logout() { return request<{authenticated:boolean}>("/api/auth/logout",{method:"POST"}); },
+  list(params:{q?:string;role?:string;status?:string;page?:number;limit?:number}={}) {
+    const query=new URLSearchParams();
+    Object.entries(params).forEach(([key,value])=>{if(value!==undefined&&value!=="")query.set(key,String(value));});
+    return request<{items:BusinessPartnerListItem[];total:number;page:number;limit:number}>(`/api/contacts${query.size?`?${query}`:""}`);
   },
-
-  get(id: string) {
-    return request<BusinessPartnerDetail>(`/api/contacts/${encodeURIComponent(id)}`);
-  },
-
-  create(input: BusinessPartnerInput) {
-    return request<{ id: string; partnerCode: string }>("/api/contacts", {
-      method: "POST",
-      body: JSON.stringify(input)
-    });
-  }
+  get(id:string) { return request<BusinessPartnerDetail>(`/api/contacts/${encodeURIComponent(id)}`); },
+  create(input:BusinessPartnerInput) { return request<{id:string;partnerCode:string}>("/api/contacts",{method:"POST",body:JSON.stringify(input)}); },
+  update(id:string,input:BusinessPartnerInput) { return request<{id:string;updatedAt:string}>(`/api/contacts/${encodeURIComponent(id)}`,{method:"PUT",body:JSON.stringify(input)}); },
+  addPerson(id:string,input:PersonInput) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/people`,{method:"POST",body:JSON.stringify(input)}); },
+  addAddress(id:string,input:AddressInput) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/addresses`,{method:"POST",body:JSON.stringify(input)}); },
+  addTaxId(id:string,input:{type:string;countryCode?:string;identifier:string;isPrimary?:boolean}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/tax-ids`,{method:"POST",body:JSON.stringify(input)}); }
 };
