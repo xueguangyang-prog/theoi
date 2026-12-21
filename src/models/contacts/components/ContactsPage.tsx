@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
+import { FileInput } from "@astryxdesign/core/FileInput";
 import { Checkbox } from "@astryxdesign/core/Checkbox";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -90,6 +91,7 @@ export default function ContactsPage() {
   const [supplierTerms,setSupplierTerms]=useState("");
   const [supplierLeadTime,setSupplierLeadTime]=useState("");
   const [supplierMoq,setSupplierMoq]=useState("");
+  const [docFile,setDocFile]=useState<File|null>(null);
 
   async function checkSession() {
     try { const s=await contactsApi.session(); setAuthenticated(s.authenticated); }
@@ -186,6 +188,12 @@ export default function ContactsPage() {
       await refreshDetail();
     } catch(e) {setError(e instanceof Error?e.message:"Unable to save business profiles.");}
     finally {setLoading(false);}
+  }
+  async function uploadDocument() {
+    if(!detail||!docFile)return;setLoading(true);setError("");
+    try {await contactsApi.uploadDocument(detail.item.id,docFile);setDocFile(null);await refreshDetail();}
+    catch(e){setError(e instanceof Error?e.message:"Unable to upload document.");}
+    finally{setLoading(false);}
   }
   async function addBank() {
     if(!detail)return;
@@ -326,7 +334,7 @@ export default function ContactsPage() {
         <HStack gap={5}><Field label="Default currency" value={p.defaultCurrency}/><Field label="Customer payment terms" value={detail.customerProfile?.payment_terms}/><Field label="Supplier payment terms" value={detail.supplierProfile?.payment_terms}/></HStack>
         <Heading level={2}>Bank accounts</Heading>\n        <Table data={detail.bankAccounts} idKey="id" columns={[\n          {key:"bank_name",header:"Bank"},{key:"bank_country",header:"Country"},{key:"account_holder",header:"Account holder"},\n          {key:"account_number_last4",header:"Account ending",renderCell:r=>r.account_number_last4?`•••• ${r.account_number_last4}`:"—"},\n          {key:"iban_last4",header:"IBAN ending",renderCell:r=>r.iban_last4?`•••• ${r.iban_last4}`:"—"},\n          {key:"swift_bic",header:"SWIFT/BIC"},{key:"currency_code",header:"Currency"}\n        ]}/>\n        <Heading level={3}>Add bank account</Heading>\n        <Text>Account and IBAN values are encrypted before they are stored. Only masked endings are returned.</Text>\n        <HStack gap={2}><TextInput label="Bank name" value={bankName} onChange={setBankName}/><TextInput label="Bank country" value={bankCountry} onChange={setBankCountry}/><TextInput label="Account holder" value={bankHolder} onChange={setBankHolder}/></HStack>\n        <HStack gap={2}><TextInput label="Account number" type="password" value={bankNumber} onChange={setBankNumber}/><TextInput label="IBAN" type="password" value={bankIban} onChange={setBankIban}/></HStack>\n        <HStack gap={2}><TextInput label="SWIFT/BIC" value={bankSwift} onChange={setBankSwift}/><TextInput label="Bank currency" value={bankCurrency} onChange={v=>setBankCurrency(v.toUpperCase())}/><Button label="Add bank account" onClick={()=>void addBank()} isDisabled={!bankName.trim()||!bankCountry.trim()||!bankHolder.trim()||(!bankNumber.trim()&&!bankIban.trim())}/></HStack>
       </VStack>:null}
-      {detailTab==="documents"?<VStack gap={2}><Heading level={2}>Documents</Heading><Table data={detail.documents} idKey="id" columns={[{key:"file_name",header:"File name"},{key:"category",header:"Category"},{key:"content_type",header:"File type"},{key:"file_size",header:"Size (bytes)"},{key:"uploaded_at",header:"Uploaded"}]}/>{detail.documents.length===0?<Text>No documents have been linked to this business partner.</Text>:null}<Text>Secure file upload will become available when the account-level R2 storage service is enabled.</Text></VStack>:null}
+      {detailTab==="documents"?<VStack gap={2}><Heading level={2}>Documents</Heading><Table data={detail.documents} idKey="id" columns={[{key:"file_name",header:"File name"},{key:"category",header:"Category"},{key:"content_type",header:"File type"},{key:"file_size",header:"Size (bytes)"},{key:"uploaded_at",header:"Uploaded"}]}/>{detail.documents.length===0?<Text>No documents have been linked to this business partner.</Text>:null}<FileInput label="Upload a document" value={docFile} onChange={setDocFile} mode="dropzone" maxSize={10485760} accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"/><Button label={loading?"Uploading…":"Upload document"} onClick={()=>void uploadDocument()} isDisabled={!docFile||loading}/><Text>Maximum file size: 10 MB.</Text></VStack>:null}
       {detailTab==="notes"?<VStack gap={2}><Heading level={2}>Internal notes</Heading><Text>{valueText(p.notes)}</Text><Button label="Edit notes and general information" onClick={()=>{populateForm(p);setEditing(true);}}/></VStack>:null}
       {error?<Text>{error}</Text>:null}
     </VStack>;
