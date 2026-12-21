@@ -288,7 +288,7 @@ export default function ContactsPage() {
       {detailTab==="contacts"?<VStack gap={3}>
         <Heading level={2}>People and communication</Heading>
         <Table data={detail.people} idKey="id" columns={[
-          {key:"first_name",header:"First name"},{key:"last_name",header:"Last name"},{key:"job_title",header:"Job title"},{key:"department",header:"Department"},{key:"responsibility",header:"Responsibility"},{key:"contact_status",header:"Status"}
+          {key:"first_name",header:"First name"},{key:"last_name",header:"Last name"},{key:"job_title",header:"Job title"},{key:"department",header:"Department"},{key:"responsibility",header:"Responsibility"},{key:"email",header:"Email"},{key:"phone",header:"Phone"},{key:"contact_status",header:"Status"}
         ]}/>
         <Heading level={2}>Add contact person</Heading>
         <HStack gap={2}><TextInput label="First name" value={personFirst} onChange={setPersonFirst}/><TextInput label="Last name" value={personLast} onChange={setPersonLast}/></HStack>
