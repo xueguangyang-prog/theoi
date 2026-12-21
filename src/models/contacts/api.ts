@@ -24,11 +24,13 @@ export interface BusinessPartnerListItem extends BusinessPartner { email?: strin
 export interface BusinessPartnerDetail {
   item: BusinessPartnerListItem;
   communications: Array<Record<string, unknown>>;
-  people: PartnerPerson[];
-  addresses: PartnerAddress[];
-  taxIds: PartnerTaxId[];
-  customerProfile: CustomerProfile | null;
-  supplierProfile: SupplierProfile | null;
+  people: Array<Record<string, unknown>>;
+  addresses: Array<Record<string, unknown>>;
+  taxIds: Array<Record<string, unknown>>;
+  customerProfile: Record<string, unknown> | null;
+  supplierProfile: Record<string, unknown> | null;
+  bankAccounts: Array<Record<string, unknown>>;
+  documents: Array<Record<string, unknown>>;
 }
 export interface AddressInput {
   addressName?: string; purposes: string[]; countryCode: string; stateProvince?: string;
@@ -63,5 +65,6 @@ export const contactsApi = {
   update(id:string,input:BusinessPartnerInput) { return request<{id:string;updatedAt:string}>(`/api/contacts/${encodeURIComponent(id)}`,{method:"PUT",body:JSON.stringify(input)}); },
   addPerson(id:string,input:PersonInput) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/people`,{method:"POST",body:JSON.stringify(input)}); },
   addAddress(id:string,input:AddressInput) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/addresses`,{method:"POST",body:JSON.stringify(input)}); },
-  addTaxId(id:string,input:{type:string;countryCode?:string;identifier:string;isPrimary?:boolean}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/tax-ids`,{method:"POST",body:JSON.stringify(input)}); },\n  addBankAccount(id:string,input:{bankName:string;bankCountry:string;accountHolder:string;accountNumber?:string;iban?:string;swiftBic?:string;bankAddress?:string;currencyCode:string;isDefault?:boolean}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/bank-accounts`,{method:"POST",body:JSON.stringify(input)}); }
+  addTaxId(id:string,input:{type:string;countryCode?:string;identifier:string;isPrimary?:boolean}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/tax-ids`,{method:"POST",body:JSON.stringify(input)}); },
+  addBankAccount(id:string,input:{bankName:string;bankCountry:string;accountHolder:string;accountNumber?:string;iban?:string;swiftBic?:string;bankAddress?:string;currencyCode:string;isDefault?:boolean}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/bank-accounts`,{method:"POST",body:JSON.stringify(input)}); },\n  addBankAccount(id:string,input:{bankName:string;bankCountry:string;accountHolder:string;accountNumber?:string;iban?:string;swiftBic?:string;bankAddress?:string;currencyCode:string;isDefault?:boolean}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/bank-accounts`,{method:"POST",body:JSON.stringify(input)}); }
 };
