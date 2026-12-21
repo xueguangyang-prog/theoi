@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Badge } from "@astryxdesign/core/Badge";\nimport { Icon } from "@astryxdesign/core/Icon";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Icon } from "@astryxdesign/core/Icon";
 import { Button } from "@astryxdesign/core/Button";
 import { FileInput } from "@astryxdesign/core/FileInput";
 import { MultiSelector } from "@astryxdesign/core/MultiSelector";
@@ -118,7 +119,9 @@ export default function ContactsPage({onRegisterLogout}:{onRegisterLogout:(handl
   const [supplierCertifications,setSupplierCertifications]=useState("");
   const [supplierStatus,setSupplierStatus]=useState("active");
   const [docFile,setDocFile]=useState<File|null>(null);
-  const [pendingDelete,setPendingDelete]=useState<{type:"person"|"address"|"tax"|"bank"|"document";id:string}|null>(null);\n  const [orgScopeCode,setOrgScopeCode]=useState("");\n  const [orgFields,setOrgFields]=useState<Record<string,string>>({});
+  const [pendingDelete,setPendingDelete]=useState<{type:"person"|"address"|"tax"|"bank"|"document";id:string}|null>(null);
+  const [orgScopeCode,setOrgScopeCode]=useState("");
+  const [orgFields,setOrgFields]=useState<Record<string,string>>({});
 
   async function checkSession() {
     try { const s=await contactsApi.session(); setAuthenticated(s.authenticated); }
