@@ -7,5 +7,19 @@
   "workers_dev": true,
   "assets": {
     "not_found_handling": "single-page-application"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "theoi-db",
+      "database_id": "cffd1ac3-3b6f-4ae9-b33b-d0c3593dda88",
+      "migrations_dir": "database/migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
   }
 }
