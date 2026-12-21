@@ -69,6 +69,7 @@ export const contactsApi = {
   addBankAccount(id:string,input:{bankName:string;bankCountry:string;accountHolder:string;accountNumber?:string;iban?:string;swiftBic?:string;bankAddress?:string;currencyCode:string;isDefault?:boolean}) { return request<{id:string}>(`/api/contacts/${encodeURIComponent(id)}/bank-accounts`,{method:"POST",body:JSON.stringify(input)}); },
   saveCustomerProfile(id:string,input:Record<string,unknown>) { return request<{saved:boolean}>(`/api/contacts/${encodeURIComponent(id)}/customer-profile`,{method:"PUT",body:JSON.stringify(input)}); },
   saveSupplierProfile(id:string,input:Record<string,unknown>) { return request<{saved:boolean}>(`/api/contacts/${encodeURIComponent(id)}/supplier-profile`,{method:"PUT",body:JSON.stringify(input)}); },
+  updatePerson(id:string,input:PersonInput) { return request<{updated:boolean}>(`/api/contacts/people/${encodeURIComponent(id)}`,{method:"PUT",body:JSON.stringify(input)}); },
   deletePerson(id:string) { return request<{deleted:boolean}>(`/api/contacts/people/${encodeURIComponent(id)}`,{method:"DELETE"}); },
   deleteAddress(id:string) { return request<{deleted:boolean}>(`/api/contacts/addresses/${encodeURIComponent(id)}`,{method:"DELETE"}); },
   deleteTaxId(id:string) { return request<{deleted:boolean}>(`/api/contacts/tax-ids/${encodeURIComponent(id)}`,{method:"DELETE"}); },
