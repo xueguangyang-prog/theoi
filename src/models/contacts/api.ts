@@ -1,4 +1,4 @@
-import type { BusinessPartner, PartnerPerson, PartnerAddress, PartnerTaxId, CustomerProfile, SupplierProfile } from "./models";
+import type { BusinessPartner } from "./models";
 
 export interface BusinessPartnerInput {
   partnerType: "company" | "individual";
