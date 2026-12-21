@@ -40,7 +40,7 @@ jobs:
           npm run astryx -- component Selector
           npm run astryx -- component Table
           npm run astryx -- component FileInput
-          npm run astryx -- component Checkbox
+          npm run astryx -- component CheckboxInput MultiSelector
 
       - name: Type-check foundation
         run: npm run typecheck
