@@ -92,6 +92,7 @@ export default function ContactsPage() {
   const [supplierLeadTime,setSupplierLeadTime]=useState("");
   const [supplierMoq,setSupplierMoq]=useState("");
   const [docFile,setDocFile]=useState<File|null>(null);
+  const [pendingDelete,setPendingDelete]=useState<{type:"person"|"address"|"tax"|"bank"|"document";id:string}|null>(null);
 
   async function checkSession() {
     try { const s=await contactsApi.session(); setAuthenticated(s.authenticated); }
@@ -189,6 +190,24 @@ export default function ContactsPage() {
     } catch(e) {setError(e instanceof Error?e.message:"Unable to save business profiles.");}
     finally {setLoading(false);}
   }
+  async function confirmDelete() {
+    if(!detail||!pendingDelete)return;
+    setLoading(true);setError("");
+    try {
+      const {type,id}=pendingDelete;
+      if(type==="person")await contactsApi.deletePerson(id);
+      if(type==="address")await contactsApi.deleteAddress(id);
+      if(type==="tax")await contactsApi.deleteTaxId(id);
+      if(type==="bank")await contactsApi.deleteBankAccount(id);
+      if(type==="document")await contactsApi.deleteDocument(detail.item.id,id);
+      setPendingDelete(null);await refreshDetail();
+    } catch(e) {setError(e instanceof Error?e.message:"Unable to delete record.");}
+    finally {setLoading(false);}
+  }
+  function deleteAction(type:"person"|"address"|"tax"|"bank"|"document",id:string) {
+    if(pendingDelete?.type===type&&pendingDelete.id===id)void confirmDelete();
+    else setPendingDelete({type,id});
+  }
   async function uploadDocument() {
     if(!detail||!docFile)return;setLoading(true);setError("");
     try {await contactsApi.uploadDocument(detail.item.id,docFile);setDocFile(null);await refreshDetail();}
@@ -222,7 +241,7 @@ export default function ContactsPage() {
       <Heading level={2}>General information</Heading>
       <HStack gap={3}>
         <Selector label="Partner type" options={typeOptions} value={partnerType} onChange={setPartnerType} />
-        <MultiSelector label="Business roles" options={roleOptions} value={roles} onChange={setRoles} hasSearch triggerDisplay="badges" maxBadges={4} isRequired />
+        <MultiSelector label="Business roles" options={roleOptions} value={roles} onChange={setRoles} hasSearch triggerDisplay="badges" maxBadges={4} />
       </HStack>
       <HStack gap={3}>
         <TextInput label="Legal name" value={legalName} onChange={setLegalName} isRequired />
@@ -289,14 +308,14 @@ export default function ContactsPage() {
         <HStack gap={5}><Field label="Currency" value={p.defaultCurrency}/><Field label="Language" value={p.preferredLanguage}/><Field label="Status" value={p.businessStatus}/></HStack>
         <Heading level={2}>Tax registrations</Heading>
         <Table data={detail.taxIds} idKey="id" columns={[
-          {key:"tax_id_type",header:"Type"},{key:"country_code",header:"Country"},{key:"identifier",header:"Identifier"},{key:"is_primary",header:"Primary",renderCell:r=>r.is_primary?"Yes":"No"}
+          {key:"tax_id_type",header:"Type"},{key:"country_code",header:"Country"},{key:"identifier",header:"Identifier"},{key:"is_primary",header:"Primary",renderCell:r=>r.is_primary?"Yes":"No"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="tax"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("tax",String(r.id))}/>}
         ]}/>
         <HStack gap={2}><Selector label="Tax ID type" options={[{value:"tax",label:"Tax ID"},{value:"vat",label:"VAT"},{value:"registration",label:"Registration"},{value:"other",label:"Other"}]} value={taxType} onChange={v=>setTaxType(v||"tax")}/><TextInput label="Country" value={taxCountry} onChange={setTaxCountry}/><TextInput label="Identifier" value={taxIdentifier} onChange={setTaxIdentifier}/><Button label="Add tax ID" onClick={()=>void addTax()} isDisabled={!taxIdentifier.trim()}/></HStack>
       </VStack>:null}
       {detailTab==="contacts"?<VStack gap={3}>
         <Heading level={2}>People and communication</Heading>
         <Table data={detail.people} idKey="id" columns={[
-          {key:"first_name",header:"First name"},{key:"last_name",header:"Last name"},{key:"job_title",header:"Job title"},{key:"department",header:"Department"},{key:"responsibility",header:"Responsibility"},{key:"email",header:"Email"},{key:"phone",header:"Phone"},{key:"contact_status",header:"Status"}
+          {key:"first_name",header:"First name"},{key:"last_name",header:"Last name"},{key:"job_title",header:"Job title"},{key:"department",header:"Department"},{key:"responsibility",header:"Responsibility"},{key:"email",header:"Email"},{key:"phone",header:"Phone"},{key:"contact_status",header:"Status"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="person"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("person",String(r.id))}/>}
         ]}/>
         <Heading level={2}>Add contact person</Heading>
         <HStack gap={2}><TextInput label="First name" value={personFirst} onChange={setPersonFirst}/><TextInput label="Last name" value={personLast} onChange={setPersonLast}/></HStack>
@@ -306,7 +325,7 @@ export default function ContactsPage() {
       {detailTab==="addresses"?<VStack gap={3}>
         <Heading level={2}>Addresses</Heading>
         <Table data={detail.addresses} idKey="id" columns={[
-          {key:"address_name",header:"Address"},{key:"purposes",header:"Purpose"},{key:"street_address",header:"Street"},{key:"city",header:"City"},{key:"country_code",header:"Country"},{key:"postal_code",header:"Postal code"}
+          {key:"address_name",header:"Address"},{key:"purposes",header:"Purpose"},{key:"street_address",header:"Street"},{key:"city",header:"City"},{key:"country_code",header:"Country"},{key:"postal_code",header:"Postal code"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="address"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("address",String(r.id))}/>}
         ]}/>
         <Heading level={2}>Add address</Heading>
         <HStack gap={2}><TextInput label="Address name" value={addressName} onChange={setAddressName}/><Selector label="Purpose" options={[{value:"registered",label:"Registered"},{value:"office",label:"Office"},{value:"billing",label:"Billing"},{value:"shipping",label:"Shipping"},{value:"warehouse",label:"Warehouse"},{value:"other",label:"Other"}]} value={addressPurpose} onChange={v=>setAddressPurpose(v||"office")}/></HStack>
@@ -335,7 +354,7 @@ export default function ContactsPage() {
           {key:"bank_name",header:"Bank"},{key:"bank_country",header:"Country"},{key:"account_holder",header:"Account holder"},
           {key:"account_number_last4",header:"Account ending",renderCell:r=>r.account_number_last4?`•••• ${r.account_number_last4}`:"—"},
           {key:"iban_last4",header:"IBAN ending",renderCell:r=>r.iban_last4?`•••• ${r.iban_last4}`:"—"},
-          {key:"swift_bic",header:"SWIFT/BIC"},{key:"currency_code",header:"Currency"}
+          {key:"swift_bic",header:"SWIFT/BIC"},{key:"currency_code",header:"Currency"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="bank"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("bank",String(r.id))}/>}
         ]}/>
         <Heading level={3}>Add bank account</Heading>
         <Text>Account and IBAN values are encrypted before they are stored. Only masked endings are returned.</Text>
@@ -343,7 +362,7 @@ export default function ContactsPage() {
         <HStack gap={2}><TextInput label="Account number" type="password" value={bankNumber} onChange={setBankNumber}/><TextInput label="IBAN" type="password" value={bankIban} onChange={setBankIban}/></HStack>
         <HStack gap={2}><TextInput label="SWIFT/BIC" value={bankSwift} onChange={setBankSwift}/><TextInput label="Bank currency" value={bankCurrency} onChange={v=>setBankCurrency(v.toUpperCase())}/><Button label="Add bank account" onClick={()=>void addBank()} isDisabled={!bankName.trim()||!bankCountry.trim()||!bankHolder.trim()||(!bankNumber.trim()&&!bankIban.trim())}/></HStack>
       </VStack>:null}
-      {detailTab==="documents"?<VStack gap={2}><Heading level={2}>Documents</Heading><Table data={detail.documents} idKey="id" columns={[{key:"file_name",header:"File name",renderCell:doc=><a href={`/api/contacts/${p.id}/documents/${String(doc.id)}`}>{String(doc.file_name)}</a>},{key:"category",header:"Category"},{key:"content_type",header:"File type"},{key:"file_size",header:"Size (bytes)"},{key:"uploaded_at",header:"Uploaded"}]}/>{detail.documents.length===0?<Text>No documents have been linked to this business partner.</Text>:null}<FileInput label="Upload a document" value={docFile} onChange={file=>setDocFile(file instanceof File?file:null)} mode="dropzone" maxSize={10485760} accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"/><Button label={loading?"Uploading…":"Upload document"} onClick={()=>void uploadDocument()} isDisabled={!docFile||loading}/><Text>Maximum file size: 10 MB.</Text></VStack>:null}
+      {detailTab==="documents"?<VStack gap={2}><Heading level={2}>Documents</Heading><Table data={detail.documents} idKey="id" columns={[{key:"file_name",header:"File name",renderCell:doc=><a href={`/api/contacts/${p.id}/documents/${String(doc.id)}`}>{String(doc.file_name)}</a>},{key:"category",header:"Category"},{key:"content_type",header:"File type"},{key:"file_size",header:"Size (bytes)"},{key:"uploaded_at",header:"Uploaded"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="document"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("document",String(r.id))}/>}]}/>{detail.documents.length===0?<Text>No documents have been linked to this business partner.</Text>:null}<FileInput label="Upload a document" value={docFile} onChange={file=>setDocFile(file instanceof File?file:null)} mode="dropzone" maxSize={10485760} accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"/><Button label={loading?"Uploading…":"Upload document"} onClick={()=>void uploadDocument()} isDisabled={!docFile||loading}/><Text>Maximum file size: 10 MB.</Text></VStack>:null}
       {detailTab==="notes"?<VStack gap={2}><Heading level={2}>Internal notes</Heading><Text>{valueText(p.notes)}</Text><Button label="Edit notes and general information" onClick={()=>{populateForm(p);setEditing(true);}}/></VStack>:null}
       {error?<Text>{error}</Text>:null}
     </VStack>;
