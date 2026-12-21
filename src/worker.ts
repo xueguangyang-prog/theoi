@@ -37,7 +37,7 @@ async function sessionCookie(secret: string) {
   const payload = b64url(new TextEncoder().encode(JSON.stringify({ exp: Date.now() + 7 * 86400000 })));
   return payload + "." + b64url(await hmac(secret, payload));
 }
-async function isAuthenticated(request: Request, secret: string) {
+function secureEqual(left: string, right: string) {\n  const a=new TextEncoder().encode(left), b=new TextEncoder().encode(right);\n  if(a.length!==b.length)return false;\n  let diff=0; for(let i=0;i<a.length;i++)diff|=a[i]^b[i]; return diff===0;\n}\nasync function isAuthenticated(request: Request, secret: string) {
   const cookie = request.headers.get("Cookie") || "";
   const match = cookie.match(/(?:^|;\s*)theoi_session=([^;]+)/);
   if (!match) return false;
@@ -160,12 +160,12 @@ export default {
     if(path==="/health")return json({status:"ok",service:"theoi",timestamp:now()});
     if(path==="/api/auth/login"&&request.method==="POST"){
       const body=await request.json().catch(()=>null) as Record<string,unknown>|null;
-      if(!body||str(body.password)!==env.APP_PASSWORD)return json({error:"Invalid password."},401);
+      if(!body||!secureEqual(str(body.password),env.APP_PASSWORD))return json({error:"Invalid password."},401);
       const token=await sessionCookie(env.SESSION_SECRET);
-      return json({authenticated:true},200,{"Set-Cookie":`theoi_session=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800`});
+      const secure=new URL(request.url).protocol==="https:"?"; Secure":"";\n      return json({authenticated:true},200,{"Set-Cookie":`theoi_session=${token}; HttpOnly${secure}; SameSite=Strict; Path=/; Max-Age=604800`});
     }
     if(path==="/api/auth/session"&&request.method==="GET")return json({authenticated:await isAuthenticated(request,env.SESSION_SECRET)});
-    if(path==="/api/auth/logout"&&request.method==="POST")return json({authenticated:false},200,{"Set-Cookie":"theoi_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0"});
+    if(path==="/api/auth/logout"&&request.method==="POST")const secure=new URL(request.url).protocol==="https:"?"; Secure":"";\n    return json({authenticated:false},200,{"Set-Cookie":`theoi_session=; HttpOnly${secure}; SameSite=Strict; Path=/; Max-Age=0`});
     if(!path.startsWith("/api/"))return json({error:"Not Found"},404);
     if(!await isAuthenticated(request,env.SESSION_SECRET))return json({error:"Authentication required."},401);
     try{
