@@ -128,7 +128,7 @@ async function getPartner(db: D1Database, id: string) {
   if (!row) return json({error:"Business partner not found."},404);
   const [communications,people,addresses,taxIds,customer,supplier,bankAccounts,documents] = await Promise.all([
     db.prepare("SELECT * FROM partner_communications WHERE partner_id=? ORDER BY is_primary DESC, channel").bind(id).all(),
-    db.prepare("SELECT * FROM partner_people WHERE partner_id=? ORDER BY is_primary DESC,last_name").bind(id).all(),
+    db.prepare("SELECT p.*,(SELECT value FROM partner_communications c WHERE c.person_id=p.id AND c.channel='email' ORDER BY c.is_primary DESC LIMIT 1) email,(SELECT value FROM partner_communications c WHERE c.person_id=p.id AND c.channel IN ('phone','mobile') ORDER BY c.is_primary DESC LIMIT 1) phone FROM partner_people p WHERE p.partner_id=? ORDER BY p.is_primary DESC,p.last_name").bind(id).all(),
     db.prepare("SELECT a.*,GROUP_CONCAT(p.purpose, ',') purposes FROM partner_addresses a LEFT JOIN partner_address_purposes p ON p.address_id=a.id WHERE a.partner_id=? GROUP BY a.id ORDER BY a.created_at DESC").bind(id).all(),
     db.prepare("SELECT * FROM partner_tax_ids WHERE partner_id=? ORDER BY is_primary DESC").bind(id).all(),
     db.prepare("SELECT * FROM customer_profiles WHERE partner_id=?").bind(id).first(),
