@@ -19,7 +19,10 @@ const roleOptions = [
   {value:"agent",label:"Agent"},{value:"distributor",label:"Distributor"},{value:"other",label:"Other"}
 ];
 const typeOptions = [{value:"company",label:"Company"},{value:"individual",label:"Individual"}];
-const statusOptions = [{value:"",label:"All statuses"},{value:"active",label:"Active"},{value:"inactive",label:"Inactive"},{value:"blocked",label:"Blocked"}];
+const statusOptions = [{value:"",label:"全部状态"},{value:"active",label:"启用"},{value:"inactive",label:"停用"},{value:"blocked",label:"已冻结"}];
+const countryOptions=[{value:"CN",label:"中国"},{value:"US",label:"美国"},{value:"JP",label:"日本"},{value:"DE",label:"德国"},{value:"GB",label:"英国"},{value:"FR",label:"法国"},{value:"IT",label:"意大利"},{value:"ES",label:"西班牙"},{value:"NL",label:"荷兰"},{value:"BE",label:"比利时"},{value:"CH",label:"瑞士"},{value:"AT",label:"奥地利"},{value:"SE",label:"瑞典"},{value:"NO",label:"挪威"},{value:"DK",label:"丹麦"},{value:"FI",label:"芬兰"},{value:"PL",label:"波兰"},{value:"CZ",label:"捷克"},{value:"PT",label:"葡萄牙"},{value:"IE",label:"爱尔兰"},{value:"CA",label:"加拿大"},{value:"MX",label:"墨西哥"},{value:"BR",label:"巴西"},{value:"AU",label:"澳大利亚"},{value:"NZ",label:"新西兰"},{value:"SG",label:"新加坡"},{value:"HK",label:"中国香港"},{value:"TW",label:"中国台湾"},{value:"KR",label:"韩国"},{value:"IN",label:"印度"},{value:"TH",label:"泰国"},{value:"VN",label:"越南"},{value:"MY",label:"马来西亚"},{value:"ID",label:"印度尼西亚"},{value:"PH",label:"菲律宾"},{value:"AE",label:"阿联酋"},{value:"SA",label:"沙特阿拉伯"},{value:"TR",label:"土耳其"},{value:"ZA",label:"南非"}];
+const currencyOptions=["USD","EUR","CNY","JPY","GBP","CHF","CAD","AUD","NZD","SGD","HKD","TWD","KRW","INR","THB","MYR","IDR","PHP","AED","SAR","TRY","ZAR"].map(value=>({value,label:value}));
+const languageOptions=[{value:"zh-CN",label:"简体中文"},{value:"en",label:"英语"},{value:"ja",label:"日语"},{value:"de",label:"德语"},{value:"fr",label:"法语"},{value:"es",label:"西班牙语"},{value:"it",label:"意大利语"},{value:"ko",label:"韩语"},{value:"pt",label:"葡萄牙语"}];
 const detailTabs: Array<{value:DetailTab;label:string}> = [
   {value:"overview",label:"Overview"},{value:"general",label:"General"},{value:"contacts",label:"Contacts"},
   {value:"addresses",label:"Addresses"},{value:"business",label:"Business"},{value:"financial",label:"Financial"},
@@ -47,6 +50,11 @@ export default function ContactsPage() {
   const [legalName,setLegalName]=useState("");
   const [tradingName,setTradingName]=useState("");
   const [displayName,setDisplayName]=useState("");
+  const [searchKeywords,setSearchKeywords]=useState("");
+  const [businessStatus,setBusinessStatus]=useState("active");
+  const [dunsNumber,setDunsNumber]=useState("");
+  const [lei,setLei]=useState("");
+  const [formTab,setFormTab]=useState("basic");
   const [roles,setRoles]=useState<string[]>(["customer"]);
   const [country,setCountry]=useState("");
   const [registrationNumber,setRegistrationNumber]=useState("");
@@ -119,18 +127,18 @@ export default function ContactsPage() {
   function toggleRole(value:string,checked:boolean) {setRoles(current=>checked?[...new Set([...current,value])]:current.filter(r=>r!==value));}
   function resetForm() {
     setPartnerType("company");setLegalName("");setTradingName("");setDisplayName("");setRoles(["customer"]);
-    setCountry("");setRegistrationNumber("");setIndustry("");setWebsite("");setCurrency("USD");setLanguage("en");
+    setCountry("");setRegistrationNumber("");setIndustry("");setWebsite("");setCurrency("USD");setLanguage("zh-CN");setSearchKeywords("");setBusinessStatus("active");setDunsNumber("");setLei("");setFormTab("basic");
     setEmail("");setPhone("");setNotes("");
   }
   function populateForm(item:BusinessPartnerListItem) {
     setPartnerType(item.partnerType);setLegalName(item.legalName);setTradingName(item.tradingName||"");
-    setDisplayName(item.displayName);setRoles(item.roles);setCountry(item.countryOfRegistration||"");
+    setDisplayName(item.displayName);setRoles(item.roles);setCountry(item.countryOfRegistration||"");setSearchKeywords(item.searchKeywords||"");setBusinessStatus(item.businessStatus||"active");setDunsNumber(item.dunsNumber||"");setLei(item.lei||"");
     setRegistrationNumber(item.registrationNumber||"");setIndustry(item.industry||"");setWebsite(item.website||"");
     setCurrency(item.defaultCurrency||"USD");setLanguage(item.preferredLanguage||"en");
     setEmail(item.email||"");setPhone(item.phone||"");setNotes(item.notes||"");
   }
   function formPayload():BusinessPartnerInput {
-    return {partnerType:partnerType as "company"|"individual",legalName,tradingName,displayName,roles:roles as BusinessPartnerInput["roles"],countryOfRegistration:country,registrationNumber,industry,website,defaultCurrency:currency,preferredLanguage:language,email,phone,notes};
+    return {partnerType:partnerType as "company"|"individual",legalName,tradingName,displayName,searchKeywords,businessStatus:businessStatus as "active"|"inactive"|"blocked",roles:roles as BusinessPartnerInput["roles"],countryOfRegistration:country,registrationNumber,dunsNumber,lei,industry,website,defaultCurrency:currency,preferredLanguage:language,email,phone,notes};
   }
   function populateProfiles(d:BusinessPartnerDetail) {
     const cp=d.customerProfile||{};const sp=d.supplierProfile||{};
@@ -240,39 +248,32 @@ export default function ContactsPage() {
   );
 
   const form=(
-    <VStack gap={3}>
-      <Heading level={2}>General information</Heading>
-      <HStack gap={3}>
-        <Selector label="Partner type" options={typeOptions} value={partnerType} onChange={setPartnerType} />
-        <MultiSelector label="Business roles" options={roleOptions} value={roles} onChange={setRoles} hasSearch triggerDisplay="badges" maxBadges={4} />
-      </HStack>
-      <HStack gap={3}>
-        <TextInput label="Legal name" value={legalName} onChange={setLegalName} isRequired />
-        <TextInput label="Trading name" value={tradingName} onChange={setTradingName} />
-      </HStack>
-      <TextInput label="Display name" value={displayName} onChange={setDisplayName} />
-      <HStack gap={3}>
-        <TextInput label="Country of registration" value={country} onChange={setCountry} placeholder="ISO country code" />
-        <TextInput label="Registration number" value={registrationNumber} onChange={setRegistrationNumber} />
-      </HStack>
-      <HStack gap={3}>
-        <TextInput label="Industry" value={industry} onChange={setIndustry} />
-        <TextInput label="Website" type="url" value={website} onChange={setWebsite} placeholder="https://" />
-      </HStack>
-      <HStack gap={3}>
-        <TextInput label="Default currency" value={currency} onChange={v=>setCurrency(v.toUpperCase())} />
-        <TextInput label="Preferred language" value={language} onChange={setLanguage} />
-      </HStack>
-      <Heading level={2}>Primary communication</Heading>
-      <HStack gap={3}>
-        <TextInput label="Email" type="email" value={email} onChange={setEmail} />
-        <TextInput label="Phone" type="tel" value={phone} onChange={setPhone} />
-      </HStack>
-      <TextInput label="Internal notes" value={notes} onChange={setNotes} />
-      <HStack gap={2}>
-        <Button label={loading?"Saving…":view==="create"?"Create business partner":"Save changes"} onClick={()=>void savePartner()} isDisabled={loading||!legalName.trim()||roles.length===0} />
-        <Button label="Cancel" variant="secondary" onClick={()=>{setView(view==="create"?"list":"detail");setEditing(false);}} />
-      </HStack>
+    <VStack gap={4}>
+      <TabList value={formTab} onChange={setFormTab} overflow="auto">
+        <Tab value="basic" label="基本资料"/><Tab value="registration" label="注册与识别"/><Tab value="communication" label="主要联系方式"/><Tab value="notes" label="备注"/>
+      </TabList>
+      {formTab==="basic"?<VStack gap={3}>
+        <Heading level={2}>主体基本资料</Heading>
+        <HStack gap={3}><Selector label="主体类型" options={[{value:"company",label:"企业"},{value:"individual",label:"个人"}]} value={partnerType} onChange={setPartnerType}/><MultiSelector label="业务角色（可多选）" options={[{value:"customer",label:"客户"},{value:"supplier",label:"供应商"},{value:"agent",label:"代理商"},{value:"distributor",label:"经销商"},{value:"other",label:"其他"}]} value={roles} onChange={setRoles} hasSearch triggerDisplay="badges" maxBadges={4}/></HStack>
+        <HStack gap={3}><TextInput label="法定名称" value={legalName} onChange={setLegalName} isRequired/><TextInput label="贸易名称" value={tradingName} onChange={setTradingName}/></HStack>
+        <TextInput label="显示名称" value={displayName} onChange={setDisplayName}/>
+        <TextInput label="搜索关键词" value={searchKeywords} onChange={setSearchKeywords} placeholder="多个关键词用逗号分隔"/>
+        <HStack gap={3}><Selector label="主体状态" options={[{value:"active",label:"启用"},{value:"inactive",label:"停用"},{value:"blocked",label:"冻结"}]} value={businessStatus} onChange={setBusinessStatus}/><Selector label="默认币种" options={currencyOptions} value={currency} onChange={setCurrency}/><Selector label="首选语言" options={languageOptions} value={language} onChange={setLanguage}/></HStack>
+        <HStack gap={3}><TextInput label="所属行业" value={industry} onChange={setIndustry}/><TextInput label="官方网站" type="url" value={website} onChange={setWebsite} placeholder="https://"/></HStack>
+      </VStack>:null}
+      {formTab==="registration"?<VStack gap={3}>
+        <Heading level={2}>注册与企业识别信息</Heading>
+        <HStack gap={3}><Selector label="注册国家/地区" options={countryOptions} value={country} onChange={setCountry} placeholder="请选择国家或地区"/><TextInput label="注册编号" value={registrationNumber} onChange={setRegistrationNumber}/></HStack>
+        <HStack gap={3}><TextInput label="DUNS 编码" value={dunsNumber} onChange={setDunsNumber}/><TextInput label="LEI 编码" value={lei} onChange={setLei}/></HStack>
+        <Text>税号、VAT 及其他税务登记可在创建主体后进入基本资料页签维护，支持多条记录。</Text>
+      </VStack>:null}
+      {formTab==="communication"?<VStack gap={3}>
+        <Heading level={2}>主体主要联系方式</Heading>
+        <HStack gap={3}><TextInput label="主要邮箱" type="email" value={email} onChange={setEmail}/><TextInput label="主要电话" type="tel" value={phone} onChange={setPhone}/></HStack>
+        <Text>创建主体后，可在联系人页签添加多位联系人并分别维护联系方式。</Text>
+      </VStack>:null}
+      {formTab==="notes"?<VStack gap={3}><Heading level={2}>内部备注</Heading><TextInput label="内部备注" value={notes} onChange={setNotes}/></VStack>:null}
+      <HStack gap={2}><Button label={loading?"保存中…":view==="create"?"创建主体":"保存修改"} onClick={()=>void savePartner()} isDisabled={loading||!legalName.trim()||roles.length===0}/><Button label="取消" variant="secondary" onClick={()=>{setView(view==="create"?"list":"detail");setEditing(false);}}/></HStack>
     </VStack>
   );
 
