@@ -253,14 +253,14 @@ export default function ContactsPage() {
   }
 
 
-  if(authenticated===null)return <VStack gap={2}><Text>Checking secure session…</Text></VStack>;
+  if(authenticated===null)return <VStack gap={2}><Text>正在验证安全会话…</Text></VStack>;
   if(!authenticated)return (
     <VStack gap={3}>
       <Heading level={1}>登录 THEOI</Heading>
-      <Text>This private workspace requires your access password.</Text>
+      <Text>此工作区为私有系统，请输入访问密码。</Text>
       <TextInput label="访问密码" type="password" value={loginPassword} onChange={setLoginPassword} onEnter={()=>void login()} />
       {loginError?<Text>{loginError}</Text>:null}
-      <Button label={loading?"Signing in…":"Sign in"} onClick={()=>void login()} isDisabled={loading||!loginPassword} />
+      <Button label={loading?"正在登录…":"登录"} onClick={()=>void login()} isDisabled={loading||!loginPassword} />
     </VStack>
   );
 
@@ -324,9 +324,9 @@ export default function ContactsPage() {
       {detailTab==="general"?<VStack gap={3}>
         <Heading level={2}>基本资料</Heading>
         <HStack gap={5}><Field label="法定名称" value={p.legalName}/><Field label="贸易名称" value={p.tradingName}/><Field label="显示名称" value={p.displayName}/></HStack>
-        <HStack gap={5}><Field label="Registration country" value={p.countryOfRegistration}/><Field label="注册编号" value={p.registrationNumber}/><Field label="DUNS" value={p.dunsNumber}/></HStack>
-        <HStack gap={5}><Field label="LEI" value={p.lei}/><Field label="所属行业" value={p.industry}/><Field label="官方网站" value={p.website}/></HStack>
-        <HStack gap={5}><Field label="Currency" value={p.defaultCurrency}/><Field label="Language" value={p.preferredLanguage}/><Field label="状态" value={p.businessStatus}/></HStack>
+        <HStack gap={5}><Field label="注册国家/地区" value={p.countryOfRegistration}/><Field label="注册编号" value={p.registrationNumber}/><Field label="DUNS 编码" value={p.dunsNumber}/></HStack>
+        <HStack gap={5}><Field label="LEI 编码" value={p.lei}/><Field label="所属行业" value={p.industry}/><Field label="官方网站" value={p.website}/></HStack>
+        <HStack gap={5}><Field label="币种" value={p.defaultCurrency}/><Field label="语言" value={p.preferredLanguage}/><Field label="状态" value={p.businessStatus}/></HStack>
         <Heading level={2}>税务登记</Heading>
         <Table data={detail.taxIds} idKey="id" columns={[
           {key:"tax_id_type",header:"Type"},{key:"country_code",header:"Country"},{key:"identifier",header:"Identifier"},{key:"is_primary",header:"Primary",renderCell:r=>r.is_primary?"Yes":"No"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="tax"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("tax",String(r.id))}/>}
@@ -369,7 +369,7 @@ export default function ContactsPage() {
           <HStack gap={2}><TextInput label="贸易术语" value={supplierIncoterms} onChange={setSupplierIncoterms}/><TextInput label="贸易术语地点" value={supplierIncotermsLocation} onChange={setSupplierIncotermsLocation}/><TextInput label="质量认证（逗号分隔）" value={supplierCertifications} onChange={setSupplierCertifications}/></HStack>
         </VStack>:null}
         <Button label={loading?"Saving…":"Save business profiles"} onClick={()=>void saveProfiles()} isDisabled={loading}/>
-        <Text>Role-specific transaction terms are maintained by Sales and Purchasing. Contacts stores default master data only.</Text>
+        <Text>交易级条款由销售和采购模块维护；往来单位模块仅保存默认主数据。</Text>
       </VStack>:null}
       {detailTab==="financial"?<VStack gap={3}>
         <Heading level={2}>财务信息</Heading>
@@ -382,35 +382,35 @@ export default function ContactsPage() {
           {key:"swift_bic",header:"SWIFT/BIC"},{key:"currency_code",header:"Currency"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="bank"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("bank",String(r.id))}/>}
         ]}/>
         <Heading level={3}>添加银行账户</Heading>
-        <Text>Account and IBAN values are encrypted before they are stored. Only masked endings are returned.</Text>
+        <Text>银行账号及 IBAN 加密后存储，系统仅返回脱敏尾号。</Text>
         <HStack gap={2}><TextInput label="银行名称" value={bankName} onChange={setBankName}/><Selector label="银行所在国家/地区" options={countryOptions} value={bankCountry} onChange={setBankCountry}/><TextInput label="账户持有人" value={bankHolder} onChange={setBankHolder}/></HStack>
         <HStack gap={2}><TextInput label="银行账号" type="password" value={bankNumber} onChange={setBankNumber}/><TextInput label="IBAN" type="password" value={bankIban} onChange={setBankIban}/></HStack>
         <HStack gap={2}><TextInput label="SWIFT/BIC" value={bankSwift} onChange={setBankSwift}/><TextInput label="账户币种" value={bankCurrency} onChange={v=>setBankCurrency(v.toUpperCase())}/><Button label="添加银行账户" onClick={()=>void addBank()} isDisabled={!bankName.trim()||!bankCountry.trim()||!bankHolder.trim()||(!bankNumber.trim()&&!bankIban.trim())}/></HStack>
       </VStack>:null}
-      {detailTab==="documents"?<VStack gap={2}><Heading level={2}>文件</Heading><Table data={detail.documents} idKey="id" columns={[{key:"file_name",header:"File name",renderCell:doc=><a href={`/api/contacts/${p.id}/documents/${String(doc.id)}`}>{String(doc.file_name)}</a>},{key:"category",header:"Category"},{key:"content_type",header:"File type"},{key:"file_size",header:"Size (bytes)"},{key:"uploaded_at",header:"Uploaded"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="document"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("document",String(r.id))}/>}]}/>{detail.documents.length===0?<Text>No documents have been linked to this business partner.</Text>:null}<FileInput label="上传文件" value={docFile} onChange={file=>setDocFile(file instanceof File?file:null)} mode="dropzone" maxSize={10485760} accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"/><Button label={loading?"Uploading…":"Upload document"} onClick={()=>void uploadDocument()} isDisabled={!docFile||loading}/><Text>Maximum file size: 10 MB.</Text></VStack>:null}
-      {detailTab==="notes"?<VStack gap={2}><Heading level={2}>内部备注</Heading><Text>{valueText(p.notes)}</Text><Button label="Edit notes and general information" onClick={()=>{populateForm(p);setEditing(true);}}/></VStack>:null}
-      {pendingDelete?<Button label="Cancel pending deletion" variant="secondary" onClick={()=>setPendingDelete(null)}/>:null}
+      {detailTab==="documents"?<VStack gap={2}><Heading level={2}>文件</Heading><Table data={detail.documents} idKey="id" columns={[{key:"file_name",header:"File name",renderCell:doc=><a href={`/api/contacts/${p.id}/documents/${String(doc.id)}`}>{String(doc.file_name)}</a>},{key:"category",header:"Category"},{key:"content_type",header:"File type"},{key:"file_size",header:"Size (bytes)"},{key:"uploaded_at",header:"Uploaded"},{key:"id",header:"Actions",renderCell:r=><Button label={pendingDelete?.type==="document"&&pendingDelete.id===String(r.id)?"Confirm delete":"Delete"} variant="secondary" onClick={()=>deleteAction("document",String(r.id))}/>}]}/>{detail.documents.length===0?<Text>该往来单位尚未关联文件。</Text>:null}<FileInput label="上传文件" value={docFile} onChange={file=>setDocFile(file instanceof File?file:null)} mode="dropzone" maxSize={10485760} accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"/><Button label={loading?"正在上传…":"上传文件"} onClick={()=>void uploadDocument()} isDisabled={!docFile||loading}/><Text>文件最大 10 MB。</Text></VStack>:null}
+      {detailTab==="notes"?<VStack gap={2}><Heading level={2}>内部备注</Heading><Text>{valueText(p.notes)}</Text><Button label="编辑备注及基本资料" onClick={()=>{populateForm(p);setEditing(true);}}/></VStack>:null}
+      {pendingDelete?<Button label="取消待删除操作" variant="secondary" onClick={()=>setPendingDelete(null)}/>:null}
       {error?<Text>{error}</Text>:null}
     </VStack>;
   }
   return <VStack gap={4}>
     <HStack align="center" justify="between">
-      <VStack gap={1}><Heading level={1}>往来单位</Heading><Text>Manage customers, suppliers, and business partner master data.</Text></VStack>
+      <VStack gap={1}><Heading level={1}>往来单位</Heading><Text>管理客户、供应商及业务伙伴主数据。</Text></VStack>
       <HStack gap={2}><Button label="退出登录" variant="secondary" onClick={()=>void logout()}/><Button label="新建往来单位" onClick={()=>{resetForm();setView("create");setError("");}}/></HStack>
     </HStack>
     {error?<Text>{error}</Text>:null}
     <HStack gap={3} align="end">
-      <TextInput label="搜索往来单位" value={query} onChange={setQuery} placeholder="Name, code, or registration number"/>
+      <TextInput label="搜索往来单位" value={query} onChange={setQuery} placeholder="名称、编号或注册号"/>
       <Selector label="业务角色" options={[{value:"",label:"All roles"},...roleOptions]} value={role} onChange={v=>setRole(v||"")}/>
       <Selector label="状态" options={statusOptions} value={status} onChange={v=>setStatus(v||"")}/>
     </HStack>
-    <HStack align="center" justify="between"><Heading level={2}>往来单位</Heading><Text>{loading?"Loading…":`${items.length} records`}</Text></HStack>
+    <HStack align="center" justify="between"><Heading level={2}>往来单位</Heading><Text>{loading?"加载中…":`${items.length} 条记录`}</Text></HStack>
     <Table data={items as unknown as Array<Record<string, unknown>>} idKey="id" hasHover columns={[
       {key:"displayName",header:"Business partner",renderCell:row=>{const item=row as unknown as BusinessPartnerListItem;return <Button label={item.displayName} variant="secondary" onClick={()=>void openPartner(item)}/>;}},
       {key:"partnerCode",header:"Partner code"},{key:"roles",header:"Roles",renderCell:row=>(row as unknown as BusinessPartnerListItem).roles.join(", ")},
       {key:"countryOfRegistration",header:"Country"},{key:"businessStatus",header:"Status",renderCell:row=><Badge label={(row as unknown as BusinessPartnerListItem).businessStatus}/>},
       {key:"email",header:"Primary email"}
     ]}/>
-    {!loading&&items.length===0?<VStack gap={2}><Text>No business partners found.</Text><Button label="创建第一条往来单位记录" onClick={()=>{resetForm();setView("create");}}/></VStack>:null}
+    {!loading&&items.length===0?<VStack gap={2}><Text>暂无往来单位记录。</Text><Button label="创建第一条往来单位记录" onClick={()=>{resetForm();setView("create");}}/></VStack>:null}
   </VStack>;
 }
